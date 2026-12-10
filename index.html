@@ -422,6 +422,19 @@
                     <input type="text" id="validityText" placeholder="Ex: OFERTAS VÁLIDAS ATÉ 31/12" class="w-full text-sm border-gray-300 rounded border p-2 outline-none uppercase font-bold focus:ring-blue-500 shadow-inner">
                     <p class="text-[9px] text-gray-500 mt-1 leading-tight font-bold text-blue-600">Dica: Dê dois cliques em qualquer texto no cartaz para editá-lo individualmente!</p>
                 </div>
+
+                <div class="bg-blue-50 p-3 rounded-md border border-blue-200 shadow-sm">
+                    <label class="flex items-center justify-between gap-3 cursor-pointer select-none">
+                        <span class="text-xs font-bold text-blue-900">Sincronizar cópias do mesmo produto</span>
+                        <span class="relative inline-flex items-center shrink-0">
+                            <input type="checkbox" id="syncFamilyToggle" checked class="sr-only peer">
+                            <span class="w-10 h-5 bg-gray-300 rounded-full peer peer-checked:bg-blue-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-5"></span>
+                        </span>
+                    </label>
+                    <p class="text-[10px] text-blue-800 mt-1.5 leading-snug">
+                        <b>Ligado:</b> textos, preços, rótulos, textos livres, cores e posição acompanham todos os tamanhos do produto; redimensionamento acompanha apenas o mesmo tamanho. Desligue para editar uma placa isolada.
+                    </p>
+                </div>
             </div>
 
             <div class="space-y-4">
@@ -486,7 +499,7 @@
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // NOVO: Gerador Universal de ID (Impede que o Firebase trave em ambientes locais ou sem HTTPS)
+        // Gerador Universal de ID (Impede que o Firebase trave em ambientes locais ou sem HTTPS)
         function generateUUID() {
             if (typeof crypto !== 'undefined' && crypto.randomUUID) {
                 try { return crypto.randomUUID(); } catch(e) {}
@@ -495,6 +508,77 @@
                 const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
                 return v.toString(16);
             });
+        }
+
+        // Fatores proporcionais da série A (A4 = 1.0, A5 = ~0.7071, A6 = 0.5)
+        const LAYOUT_SCALE = { 1: 1, 2: Math.SQRT1_2, 4: 0.5 };
+
+        function getEffectiveLayout(prod) {
+            return prod.forcedLayout || state.settings.layout || 1;
+        }
+
+        // Garante que campanhas antigas (sem groupId ou sem id nos textos extras) herdem vínculos de família com segurança
+        function ensureFamilyIntegrity() {
+            const legacyGroupMap = new Map();
+            state.products.forEach((prod) => {
+                if (!prod.groupId) {
+                    const key = `${prod.name || ''}||${prod.price || ''}||${prod.priceRegular || ''}`;
+                    if (!legacyGroupMap.has(key)) legacyGroupMap.set(key, generateUUID());
+                    prod.groupId = legacyGroupMap.get(key);
+                }
+                if (!prod.customTexts) prod.customTexts = [];
+            });
+
+            const legacyCtIdMap = new Map();
+            state.products.forEach((prod) => {
+                prod.customTexts.forEach((ct, ctIdx) => {
+                    if (!ct.id) {
+                        const ctKey = `${prod.groupId}||${ctIdx}||${ct.text || ''}`;
+                        if (!legacyCtIdMap.has(ctKey)) legacyCtIdMap.set(ctKey, generateUUID());
+                        ct.id = legacyCtIdMap.get(ctKey);
+                    }
+                });
+            });
+        }
+
+        function getTargetIndices(sourceIndex, sameSizeOnly = false) {
+            if (!state.settings.syncFamilyEdits) return [sourceIndex];
+            const sourceProd = state.products[sourceIndex];
+            if (!sourceProd || !sourceProd.groupId) return [sourceIndex];
+            const sourceLayout = getEffectiveLayout(sourceProd);
+            const indices = [];
+            state.products.forEach((prod, idx) => {
+                if (prod.groupId === sourceProd.groupId) {
+                    if (!sameSizeOnly || getEffectiveLayout(prod) === sourceLayout) {
+                        indices.push(idx);
+                    }
+                }
+            });
+            return indices.length > 0 ? indices : [sourceIndex];
+        }
+
+        function isFamilySyncActiveFor(sourceIndex) {
+            return state.settings.syncFamilyEdits && getTargetIndices(sourceIndex, false).length > 1;
+        }
+
+        function scaleCoordBetweenLayouts(val, fromLayout, toLayout) {
+            if (fromLayout === toLayout) return val;
+            const fromScale = LAYOUT_SCALE[fromLayout] || 1;
+            const toScale = LAYOUT_SCALE[toLayout] || 1;
+            return Math.round((val * (toScale / fromScale)) * 100) / 100;
+        }
+
+        function findCustomTextEntry(prod, ctId, fallbackIdx) {
+            if (!prod || !prod.customTexts) return null;
+            if (ctId) {
+                const foundIdx = prod.customTexts.findIndex(item => item.id === ctId);
+                if (foundIdx !== -1) return { ct: prod.customTexts[foundIdx], idx: foundIdx };
+                return null;
+            }
+            if (fallbackIdx !== undefined && prod.customTexts[fallbackIdx]) {
+                return { ct: prod.customTexts[fallbackIdx], idx: fallbackIdx };
+            }
+            return null;
         }
 
         // Otimizador invisível de imagens (WebP com fallback automático + controle de orçamento Firestore)
@@ -634,7 +718,8 @@
                 promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100,
                 textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR",
                 textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100,
-                validityText: "", validityTransform: { x: 0, y: 0, scale: 1 }
+                validityText: "", validityTransform: { x: 0, y: 0, scale: 1 },
+                syncFamilyEdits: true
             }
         };
 
@@ -655,7 +740,7 @@
             promoType: document.getElementById('promoType'), promoSettings: document.getElementById('promoSettings'), textPromoDe: document.getElementById('textPromoDe'), textPromoPor: document.getElementById('textPromoPor'), priceRegularColor: document.getElementById('priceRegularColor'), priceRegularFontSizeScale: document.getElementById('priceRegularFontSizeScale'), priceRegularSizeDisplay: document.getElementById('priceRegularSizeDisplay'),
             textPromo1: document.getElementById('textPromo1'), textPromo2: document.getElementById('textPromo2'), clubLogoControl: document.getElementById('clubLogoControl'),
             textClubNormal: document.getElementById('textClubNormal'), textClubPromo: document.getElementById('textClubPromo'), clubTextControl: document.getElementById('clubTextControl'), dePorTextControl: document.getElementById('dePorTextControl'),
-            validityText: document.getElementById('validityText')
+            validityText: document.getElementById('validityText'), syncFamilyToggle: document.getElementById('syncFamilyToggle')
         };
 
         function showToast(message, type = 'info') {
@@ -719,7 +804,7 @@
             });
         }
 
-        // CORREÇÃO: Função blindada com try/catch, UUID seguro e controlador de orçamento de tamanho
+        // Função blindada com try/catch, UUID seguro e controlador de orçamento de tamanho
         async function saveCurrentProject() {
             if (!currentUser) return showToast("Faça login para salvar.", "error");
             const name = els.projectName.value.trim(); if (!name) return showToast("Dê um nome para sua campanha.", "error");
@@ -749,7 +834,7 @@
             } finally { els.saveProjectBtn.disabled = false; els.saveProjectBtn.textContent = 'Salvar'; }
         }
 
-        // CORREÇÃO: Função blindada com try/catch para mostrar o erro real do Firebase
+        // Função blindada com try/catch para mostrar o erro real do Firebase
         async function deleteProject(id) {
             if (!currentUser) return;
             if(confirm("Excluir permanentemente?")) { 
@@ -775,6 +860,10 @@
             if(state.fullBgImg) els.clearFullBgBtn.classList.remove('hidden'); else els.clearFullBgBtn.classList.add('hidden');
 
             if (data.settings) state.settings = { ...state.settings, ...data.settings };
+            if (state.settings.syncFamilyEdits === undefined) state.settings.syncFamilyEdits = true;
+            els.syncFamilyToggle.checked = state.settings.syncFamilyEdits;
+
+            ensureFamilyIntegrity();
             switchTab(state.settings.themeMode);
             
             els.promoType.value = state.settings.promoType || 'normal'; updatePromoUI();
@@ -791,8 +880,8 @@
             els.priceRegularFontSizeScale.value = state.settings.priceRegularFontScale || 100; els.priceRegularSizeDisplay.textContent = `${state.settings.priceRegularFontScale || 100}%`;
             els.clubLogoGlobalScale.value = state.settings.clubLogoGlobalScale || 100; els.clubLogoSizeDisplay.textContent = `${state.settings.clubLogoGlobalScale || 100}%`;
 
-            state.settings.validityText = data.settings.validityText || "";
-            state.settings.validityTransform = data.settings.validityTransform || { x: 0, y: 0, scale: 1 };
+            state.settings.validityText = (data.settings && data.settings.validityText) || "";
+            state.settings.validityTransform = (data.settings && data.settings.validityTransform) || { x: 0, y: 0, scale: 1 };
             els.validityText.value = state.settings.validityText;
 
             els.layoutBtns.forEach(b => {
@@ -816,7 +905,8 @@
                 state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden');
                 
                 els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.excelUpload.value = ''; els.validityText.value = '';
-                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR", textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 } };
+                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR", textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 }, syncFamilyEdits: true };
+                els.syncFamilyToggle.checked = true;
                 
                 switchTab('image'); els.promoType.value = 'normal'; updatePromoUI();
                 els.posterBgColor.value = "#ffffff"; els.autoHeaderBg.value = "#ef4444"; els.autoTextColor.value = "#fef08a"; els.autoFooterBg.value = "#dc2626"; els.autoThemeText.value = "OFERTA IMPERDÍVEL"; els.autoThemeSecondaryText.value = "APROVEITE NOSSAS PROMOÇÕES"; els.fontFamily.value = "'Inter', sans-serif"; els.prodColor.value = "#1f2937"; els.priceColor.value = "#ef4444"; els.priceRegularColor.value = "#9ca3af";
@@ -934,7 +1024,9 @@
                         const qM = parseInt(getVal(['médio', 'medio'])) || 0;
                         const qP = parseInt(getVal(['pequeno'])) || 0;
                         
+                        const rowGroupId = generateUUID();
                         const createProd = (lSize) => ({
+                            groupId: rowGroupId,
                             name: name.toUpperCase(), price, priceRegular: priceReg, forcedLayout: lSize,
                             nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: []
                         });
@@ -959,6 +1051,7 @@
                             }
 
                             state.products.push({ 
+                                groupId: generateUUID(),
                                 name: String(row[0]).trim().toUpperCase(), price: pMain, priceRegular: pReg, forcedLayout: null,
                                 nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: []
                             });
@@ -975,13 +1068,22 @@
         }
 
         window.addCustomText = function(index) {
-            const text = prompt("NOVO TEXTO LIVRE:\nDigite o que deseja escrever nesta placa:");
+            const scopeMsg = isFamilySyncActiveFor(index)
+                ? "NOVO TEXTO LIVRE (APLICADO A TODAS AS CÓPIAS DESTE PRODUTO):\nDigite o que deseja escrever:"
+                : "NOVO TEXTO LIVRE:\nDigite o que deseja escrever nesta placa:";
+            const text = prompt(scopeMsg);
             if (text && text.trim() !== '') {
-                if (!state.products[index].customTexts) state.products[index].customTexts = [];
-                state.products[index].customTexts.push({
-                    text: text.toUpperCase(),
-                    color: state.settings.priceColor,
-                    transform: { x: 0, y: 0, scale: 1 }
+                const newCtId = generateUUID();
+                const formattedText = text.toUpperCase();
+                const targets = getTargetIndices(index, false);
+                targets.forEach((tIdx) => {
+                    if (!state.products[tIdx].customTexts) state.products[tIdx].customTexts = [];
+                    state.products[tIdx].customTexts.push({
+                        id: newCtId,
+                        text: formattedText,
+                        color: state.settings.priceColor,
+                        transform: { x: 0, y: 0, scale: 1 }
+                    });
                 });
                 renderPosters();
             }
@@ -1106,9 +1208,10 @@
 
                     let customTextsHTML = '';
                     prod.customTexts.forEach((ct, ctIdx) => {
+                        if (!ct.id) ct.id = generateUUID();
                         const ctColor = ct.color || s.priceColor;
                         customTextsHTML += `
-                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${ctColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
+                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" data-ctid="${ct.id}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${ctColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
                             ${ct.text}
                             <input type="color" class="custom-text-color-picker no-print" value="${ctColor}" title="Alterar cor deste texto">
                             <div class="element-resize-handle no-print"></div>
@@ -1158,14 +1261,31 @@
             });
         }
 
+        function computeElementBaseFontSize(elType, pageLayout) {
+            const s = state.settings;
+            let pBase, prBase;
+            if (pageLayout === 1) { pBase = 4.0; prBase = 12.0; }
+            else if (pageLayout === 2) { pBase = 3.0; prBase = 8.5; }
+            else { pBase = 2.0; prBase = 5.5; }
+            pBase *= (s.prodFontScale / 100);
+            prBase *= (s.priceFontScale / 100);
+
+            if (elType === 'name') return pBase * 0.5;
+            if (elType === 'priceRegular') return prBase * 0.40 * (s.priceRegularFontScale / 100);
+            if (elType === 'prefix') return prBase * 0.40;
+            if (elType === 'customText') return pBase * 0.3;
+            return prBase;
+        }
+
         let isDraggingLogo = false, isResizingLogo = false, startMouseX, startMouseY, startLogoX, startLogoY, startLogoW, activePoster = null;
-        let isDraggingElement = false, isResizingElement = false, activeElIndex = -1, activeElType = null, activeDomElement = null, startElX, startElY, startElScale, activeCtIndex = -1;
+        let isDraggingElement = false, isResizingElement = false, hasMovedElement = false, hasScaledElement = false;
+        let activeElIndex = -1, activeElType = null, activeDomElement = null, startElX, startElY, startElScale, activeCtIndex = -1, activeCtId = null;
 
         document.addEventListener('mousedown', (e) => {
             if (e.target.closest('.custom-text-color-picker')) return;
             const elResizeHandle = e.target.closest('.element-resize-handle'); const editableEl = e.target.closest('.editable-element');
             if (elResizeHandle) { 
-                isResizingElement = true; activeDomElement = editableEl; 
+                isResizingElement = true; hasScaledElement = false; activeDomElement = editableEl; 
                 activeElType = editableEl.dataset.type; 
                 activeElIndex = parseInt(editableEl.dataset.index);
                 startMouseX = e.clientX; 
@@ -1173,6 +1293,7 @@
                     startElScale = state.settings.validityTransform.scale;
                 } else if (activeElType === 'customText') {
                     activeCtIndex = parseInt(editableEl.dataset.ctidx);
+                    activeCtId = editableEl.dataset.ctid || null;
                     startElScale = state.products[activeElIndex].customTexts[activeCtIndex].transform.scale;
                 } else {
                     startElScale = state.products[activeElIndex][activeElType + 'Transform'].scale; 
@@ -1180,7 +1301,7 @@
                 e.preventDefault(); e.stopPropagation(); return; 
             } 
             else if (editableEl) { 
-                isDraggingElement = true; activeDomElement = editableEl; 
+                isDraggingElement = true; hasMovedElement = false; activeDomElement = editableEl; 
                 activeElType = editableEl.dataset.type; 
                 activeElIndex = parseInt(editableEl.dataset.index); 
                 startMouseX = e.clientX; startMouseY = e.clientY; 
@@ -1189,6 +1310,7 @@
                     startElY = state.settings.validityTransform.y;
                 } else if (activeElType === 'customText') {
                     activeCtIndex = parseInt(editableEl.dataset.ctidx);
+                    activeCtId = editableEl.dataset.ctid || null;
                     startElX = state.products[activeElIndex].customTexts[activeCtIndex].transform.x;
                     startElY = state.products[activeElIndex].customTexts[activeCtIndex].transform.y;
                 } else {
@@ -1208,17 +1330,33 @@
                 if (!editableEl) return;
                 const idx = parseInt(editableEl.dataset.index);
                 const ctIdx = parseInt(editableEl.dataset.ctidx);
+                const ctId = editableEl.dataset.ctid || null;
                 const newColor = e.target.value;
-                if (state.products[idx] && state.products[idx].customTexts && state.products[idx].customTexts[ctIdx]) {
-                    state.products[idx].customTexts[ctIdx].color = newColor;
-                    editableEl.style.color = newColor;
-                }
+
+                const targets = getTargetIndices(idx, false);
+                targets.forEach((tIdx) => {
+                    const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === idx ? ctIdx : undefined);
+                    if (entry) {
+                        entry.ct.color = newColor;
+                        const selector = ctId
+                            ? `.editable-element[data-index="${tIdx}"][data-type="customText"][data-ctid="${ctId}"]`
+                            : `.editable-element[data-index="${tIdx}"][data-type="customText"][data-ctidx="${entry.idx}"]`;
+                        const domEl = document.querySelector(selector);
+                        if (domEl) {
+                            domEl.style.color = newColor;
+                            const picker = domEl.querySelector('.custom-text-color-picker');
+                            if (picker && picker !== e.target) picker.value = newColor;
+                        }
+                    }
+                });
             }
         });
 
         document.addEventListener('mousemove', (e) => {
             if (isDraggingElement && activeDomElement) {
-                const newX = startElX + (e.clientX - startMouseX); const newY = startElY + (e.clientY - startMouseY);
+                const dx = e.clientX - startMouseX; const dy = e.clientY - startMouseY;
+                if (Math.abs(dx) > 1 || Math.abs(dy) > 1) hasMovedElement = true;
+                const newX = startElX + dx; const newY = startElY + dy;
                 if (activeElType === 'globalValidity') {
                     state.settings.validityTransform.x = newX; state.settings.validityTransform.y = newY;
                     document.querySelectorAll('.global-validity-el').forEach(el => {
@@ -1235,7 +1373,9 @@
                 return;
             }
             if (isResizingElement && activeDomElement) {
-                let newScale = startElScale + ((e.clientX - startMouseX) / 100); if (newScale < 0.2) newScale = 0.2; if (newScale > 4.0) newScale = 4.0;
+                const dx = e.clientX - startMouseX;
+                if (Math.abs(dx) > 1) hasScaledElement = true;
+                let newScale = startElScale + (dx / 100); if (newScale < 0.2) newScale = 0.2; if (newScale > 4.0) newScale = 4.0;
                 
                 if (activeElType === 'globalValidity') {
                     state.settings.validityTransform.scale = newScale;
@@ -1247,25 +1387,13 @@
                     });
                 } else if (activeElType === 'customText') {
                     state.products[activeElIndex].customTexts[activeCtIndex].transform.scale = newScale;
-                    const s = state.settings; 
-                    const pageLayout = state.products[activeElIndex].forcedLayout || s.layout;
-                    let pBase = pageLayout === 1 ? 4.0 : (pageLayout === 2 ? 3.0 : 2.0);
-                    pBase *= (s.prodFontScale / 100);
-                    activeDomElement.style.fontSize = `${(pBase * 0.3) * newScale}rem`;
+                    const pageLayout = getEffectiveLayout(state.products[activeElIndex]);
+                    const baseSize = computeElementBaseFontSize('customText', pageLayout);
+                    activeDomElement.style.fontSize = `${baseSize * newScale}rem`;
                 } else {
                     state.products[activeElIndex][activeElType + 'Transform'].scale = newScale;
-                    const s = state.settings; 
-                    const pageLayout = state.products[activeElIndex].forcedLayout || s.layout;
-                    let pBase, prBase;
-                    if (pageLayout === 1) { pBase = 4.0; prBase = 12.0; } else if (pageLayout === 2) { pBase = 3.0; prBase = 8.5; } else { pBase = 2.0; prBase = 5.5; }
-                    pBase *= (s.prodFontScale / 100); prBase *= (s.priceFontScale / 100);
-                    
-                    let baseSize;
-                    if (activeElType === 'name') baseSize = pBase * 0.5;
-                    else if (activeElType === 'priceRegular') baseSize = prBase * 0.40 * (s.priceRegularFontScale / 100);
-                    else if (activeElType === 'prefix') baseSize = prBase * 0.40;
-                    else baseSize = prBase;
-                    
+                    const pageLayout = getEffectiveLayout(state.products[activeElIndex]);
+                    const baseSize = computeElementBaseFontSize(activeElType, pageLayout);
                     activeDomElement.style.fontSize = `${baseSize * newScale}rem`; 
                 }
                 return;
@@ -1276,12 +1404,96 @@
             if (isResizingLogo) { let newW = startLogoW + (((e.clientX - startMouseX) / posterRect.width) * 100); if (newW < 5) newW = 100; if (newW > 100) newW = 100; state.settings.logoW = newW; document.documentElement.style.setProperty('--logo-w', `${newW}%`); }
         });
         
-        document.addEventListener('mouseup', () => { isDraggingLogo = false; isResizingLogo = false; activePoster = null; isDraggingElement = false; isResizingElement = false; activeDomElement = null; });
+        document.addEventListener('mouseup', () => {
+            // Replicação proporcional de POSIÇÃO para todos os tamanhos da família ao soltar o mouse
+            if (isDraggingElement && hasMovedElement && activeElType && activeElType !== 'globalValidity' && state.settings.syncFamilyEdits && activeElIndex >= 0) {
+                const sourceProd = state.products[activeElIndex];
+                if (sourceProd) {
+                    const sourceLayout = getEffectiveLayout(sourceProd);
+                    const targets = getTargetIndices(activeElIndex, false);
+                    if (activeElType === 'customText') {
+                        const sourceCt = sourceProd.customTexts[activeCtIndex];
+                        if (sourceCt) {
+                            const srcX = sourceCt.transform.x;
+                            const srcY = sourceCt.transform.y;
+                            targets.forEach((tIdx) => {
+                                if (tIdx === activeElIndex) return;
+                                const targetProd = state.products[tIdx];
+                                const entry = findCustomTextEntry(targetProd, activeCtId, undefined);
+                                if (!entry) return;
+                                const targetLayout = getEffectiveLayout(targetProd);
+                                const mappedX = scaleCoordBetweenLayouts(srcX, sourceLayout, targetLayout);
+                                const mappedY = scaleCoordBetweenLayouts(srcY, sourceLayout, targetLayout);
+                                entry.ct.transform.x = mappedX;
+                                entry.ct.transform.y = mappedY;
+                                const domEl = document.querySelector(`.editable-element[data-index="${tIdx}"][data-type="customText"][data-ctid="${entry.ct.id}"]`);
+                                if (domEl) domEl.style.transform = `translate(${mappedX}px, ${mappedY}px)`;
+                            });
+                        }
+                    } else {
+                        const transformKey = activeElType + 'Transform';
+                        const srcX = sourceProd[transformKey].x;
+                        const srcY = sourceProd[transformKey].y;
+                        targets.forEach((tIdx) => {
+                            if (tIdx === activeElIndex) return;
+                            const targetProd = state.products[tIdx];
+                            if (!targetProd[transformKey]) targetProd[transformKey] = { x: 0, y: 0, scale: 1 };
+                            const targetLayout = getEffectiveLayout(targetProd);
+                            const mappedX = scaleCoordBetweenLayouts(srcX, sourceLayout, targetLayout);
+                            const mappedY = scaleCoordBetweenLayouts(srcY, sourceLayout, targetLayout);
+                            targetProd[transformKey].x = mappedX;
+                            targetProd[transformKey].y = mappedY;
+                            const domEl = document.querySelector(`.editable-element[data-index="${tIdx}"][data-type="${activeElType}"]`);
+                            if (domEl) domEl.style.transform = `translate(${mappedX}px, ${mappedY}px)`;
+                        });
+                    }
+                }
+            }
+
+            // Replicação de REDIMENSIONAMENTO apenas para cópias do mesmo tamanho na família
+            if (isResizingElement && hasScaledElement && activeElType && activeElType !== 'globalValidity' && state.settings.syncFamilyEdits && activeElIndex >= 0) {
+                const sourceProd = state.products[activeElIndex];
+                if (sourceProd) {
+                    const sourceLayout = getEffectiveLayout(sourceProd);
+                    const sameSizeTargets = getTargetIndices(activeElIndex, true);
+                    const baseSize = computeElementBaseFontSize(activeElType, sourceLayout);
+                    if (activeElType === 'customText') {
+                        const sourceCt = sourceProd.customTexts[activeCtIndex];
+                        if (sourceCt) {
+                            const newScale = sourceCt.transform.scale;
+                            sameSizeTargets.forEach((tIdx) => {
+                                if (tIdx === activeElIndex) return;
+                                const entry = findCustomTextEntry(state.products[tIdx], activeCtId, undefined);
+                                if (!entry) return;
+                                entry.ct.transform.scale = newScale;
+                                const domEl = document.querySelector(`.editable-element[data-index="${tIdx}"][data-type="customText"][data-ctid="${entry.ct.id}"]`);
+                                if (domEl) domEl.style.fontSize = `${baseSize * newScale}rem`;
+                            });
+                        }
+                    } else {
+                        const transformKey = activeElType + 'Transform';
+                        const newScale = sourceProd[transformKey].scale;
+                        sameSizeTargets.forEach((tIdx) => {
+                            if (tIdx === activeElIndex) return;
+                            const targetProd = state.products[tIdx];
+                            if (!targetProd[transformKey]) targetProd[transformKey] = { x: 0, y: 0, scale: 1 };
+                            targetProd[transformKey].scale = newScale;
+                            const domEl = document.querySelector(`.editable-element[data-index="${tIdx}"][data-type="${activeElType}"]`);
+                            if (domEl) domEl.style.fontSize = `${baseSize * newScale}rem`;
+                        });
+                    }
+                }
+            }
+
+            isDraggingLogo = false; isResizingLogo = false; activePoster = null;
+            isDraggingElement = false; isResizingElement = false; hasMovedElement = false; hasScaledElement = false;
+            activeDomElement = null; activeCtId = null;
+        });
 
         els.addManualBtn.addEventListener('click', () => {
             const name = els.manualProdName.value.trim(), price = els.manualProdPrice.value.trim(), priceReg = els.manualProdPriceRegular.value.trim();
             if (!name || !price) return showToast("Preencha nome e preço principal.", "error");
-            state.products.push({ name: name.toUpperCase(), price: formatPrice(price), priceRegular: formatPrice(priceReg), forcedLayout: null, nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: [] });
+            state.products.push({ groupId: generateUUID(), name: name.toUpperCase(), price: formatPrice(price), priceRegular: formatPrice(priceReg), forcedLayout: null, nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: [] });
             els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.manualProdName.focus(); renderPosters(); showToast("Inserido!", "success");
         });
 
@@ -1297,6 +1509,10 @@
         els.autoThemeText.addEventListener('input', (e) => { state.settings.autoThemeText = e.target.value.toUpperCase(); renderPosters(); }); els.autoThemeSecondaryText.addEventListener('input', (e) => { state.settings.autoThemeSecondaryText = e.target.value.toUpperCase(); renderPosters(); });
         
         els.validityText.addEventListener('input', (e) => { state.settings.validityText = e.target.value.toUpperCase(); renderPosters(); });
+        els.syncFamilyToggle.addEventListener('change', (e) => {
+            state.settings.syncFamilyEdits = e.target.checked;
+            showToast(e.target.checked ? "Sincronização da família ativada." : "Edição individual ativada (placa isolada).", "info");
+        });
 
         els.presetBtns.forEach(btn => { btn.addEventListener('click', (e) => { const bg = e.target.dataset.bg, text = e.target.dataset.text, foot = e.target.dataset.foot; state.settings.autoThemeHeaderBg = bg; state.settings.autoThemeTextColor = text; state.settings.autoThemeFooterBg = foot; els.autoHeaderBg.value = bg; els.autoTextColor.value = text; els.autoFooterBg.value = foot; renderPosters(); }); });
         
@@ -1323,31 +1539,54 @@
             const type = editableEl.dataset.type;
             const index = parseInt(editableEl.dataset.index);
             const s = state.settings;
+            const syncActive = type !== 'globalValidity' && isFamilySyncActiveFor(index);
+            const scopeHeader = syncActive ? "EDIÇÃO NA FAMÍLIA (todas as cópias deste produto):" : "EDIÇÃO INDEPENDENTE (apenas este cartaz):";
+            const targets = type !== 'globalValidity' ? getTargetIndices(index, false) : [];
             
             if (type === 'name') {
-                const newText = prompt("EDIÇÃO INDEPENDENTE:\nDigite o novo NOME do produto apenas para este cartaz:", state.products[index].name);
-                if (newText !== null && newText.trim() !== "") { state.products[index].name = newText.toUpperCase(); renderPosters(); }
+                const newText = prompt(`${scopeHeader}\nDigite o novo NOME do produto:`, state.products[index].name);
+                if (newText !== null && newText.trim() !== "") {
+                    const upper = newText.toUpperCase();
+                    targets.forEach((tIdx) => { state.products[tIdx].name = upper; });
+                    renderPosters();
+                }
             } 
             else if (type === 'priceRegular') {
                 const rect = editableEl.getBoundingClientRect();
                 const clickY = e.clientY - rect.top;
                 if (clickY < (rect.height / 2)) {
                     const currentLabel = state.products[index].customTextTop !== undefined ? state.products[index].customTextTop : (s.promoType === 'club' ? s.textClubNormal : s.textPromoDe);
-                    const newLabel = prompt("EDIÇÃO INDEPENDENTE:\nDigite o rótulo superior (ex: CLIENTE) apenas para este cartaz:", currentLabel);
-                    if (newLabel !== null) { state.products[index].customTextTop = newLabel.toUpperCase(); renderPosters(); }
+                    const newLabel = prompt(`${scopeHeader}\nDigite o rótulo superior (ex: CLIENTE):`, currentLabel);
+                    if (newLabel !== null) {
+                        const upper = newLabel.toUpperCase();
+                        targets.forEach((tIdx) => { state.products[tIdx].customTextTop = upper; });
+                        renderPosters();
+                    }
                 } else {
-                    const newText = prompt("EDIÇÃO INDEPENDENTE:\nDigite o PREÇO ANTERIOR apenas para este cartaz (ex: 15,90):", state.products[index].priceRegular);
-                    if (newText !== null) { state.products[index].priceRegular = formatPrice(newText); renderPosters(); } 
+                    const newText = prompt(`${scopeHeader}\nDigite o PREÇO ANTERIOR (ex: 15,90):`, state.products[index].priceRegular);
+                    if (newText !== null) {
+                        const formatted = formatPrice(newText);
+                        targets.forEach((tIdx) => { state.products[tIdx].priceRegular = formatted; });
+                        renderPosters();
+                    } 
                 }
             }
             else if (type === 'prefix') {
                 const currentLabelBottom = state.products[index].customTextBottom !== undefined ? state.products[index].customTextBottom : (s.promoType === 'club' ? s.textClubPromo : s.textPromoPor);
-                const newLabelBottom = prompt("EDIÇÃO INDEPENDENTE:\nDigite o rótulo inferior (ex: CLUBE) apenas para este cartaz:", currentLabelBottom);
-                if (newLabelBottom !== null) { state.products[index].customTextBottom = newLabelBottom.toUpperCase(); renderPosters(); }
+                const newLabelBottom = prompt(`${scopeHeader}\nDigite o rótulo inferior (ex: CLUBE):`, currentLabelBottom);
+                if (newLabelBottom !== null) {
+                    const upper = newLabelBottom.toUpperCase();
+                    targets.forEach((tIdx) => { state.products[tIdx].customTextBottom = upper; });
+                    renderPosters();
+                }
             }
             else if (type === 'price') {
-                const newText = prompt("EDIÇÃO INDEPENDENTE:\nDigite o novo PREÇO PRINCIPAL apenas para este cartaz (ex: 10,99):", state.products[index].price);
-                if (newText !== null && newText.trim() !== "") { state.products[index].price = formatPrice(newText); renderPosters(); }
+                const newText = prompt(`${scopeHeader}\nDigite o novo PREÇO PRINCIPAL (ex: 10,99):`, state.products[index].price);
+                if (newText !== null && newText.trim() !== "") {
+                    const formatted = formatPrice(newText);
+                    targets.forEach((tIdx) => { state.products[tIdx].price = formatted; });
+                    renderPosters();
+                }
             }
             else if (type === 'globalValidity') {
                 const newText = prompt("EDIÇÃO GLOBAL:\nDigite a nova DATA DE VALIDADE (altera todos):", state.settings.validityText);
@@ -1359,13 +1598,21 @@
             }
             else if (type === 'customText') {
                 const ctIdx = parseInt(editableEl.dataset.ctidx);
+                const ctId = editableEl.dataset.ctid || null;
                 const currentText = state.products[index].customTexts[ctIdx].text;
-                const newText = prompt("EDIÇÃO DE TEXTO LIVRE:\nDigite o novo texto. Para apagar, deixe vazio e dê OK:", currentText);
+                const newText = prompt(`${scopeHeader}\nDigite o novo texto livre. Para apagar, deixe vazio e dê OK:`, currentText);
                 if (newText !== null) {
                     if (newText.trim() === "") {
-                        state.products[index].customTexts.splice(ctIdx, 1);
+                        targets.forEach((tIdx) => {
+                            const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === index ? ctIdx : undefined);
+                            if (entry) state.products[tIdx].customTexts.splice(entry.idx, 1);
+                        });
                     } else {
-                        state.products[index].customTexts[ctIdx].text = newText.toUpperCase();
+                        const upper = newText.toUpperCase();
+                        targets.forEach((tIdx) => {
+                            const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === index ? ctIdx : undefined);
+                            if (entry) entry.ct.text = upper;
+                        });
                     }
                     renderPosters();
                 }
@@ -1376,6 +1623,7 @@
 
         window.addEventListener('DOMContentLoaded', () => {
             els.fontFamily.value = state.settings.fontFamily;
+            els.syncFamilyToggle.checked = state.settings.syncFamilyEdits;
             updatePromoUI();
             renderPosters();
         });

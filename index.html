@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>TESTE - Gerador de Cartazes de Supermercado</title>
+    <title>PROMOPRINT - Gerador de Cartazes de Supermercado</title>
     <!-- Tailwind CSS para Estilização da Interface -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- SheetJS para ler arquivos Excel -->
@@ -75,6 +75,19 @@
             box-sizing: border-box;
             overflow: hidden;
             position: relative;
+        }
+
+        .poster-full-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
+            z-index: 1;
+            pointer-events: none;
+            box-sizing: border-box;
         }
 
         .poster-header, .poster-footer, .poster-header-auto, .poster-footer-auto {
@@ -250,6 +263,14 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">Rodapé (Base)</label>
                         <input type="file" id="footerUpload" accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition cursor-pointer">
                         <button id="clearFooterBtn" class="text-[10px] font-bold text-red-500 hover:text-red-700 mt-1 hidden underline">Remover Rodapé</button>
+                    </div>
+                    <div class="pt-2 border-t border-gray-200">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Arte Completa (Fundo Inteiro)</label>
+                        <input type="file" id="fullBgUpload" accept="image/*" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition cursor-pointer">
+                        <p class="text-[10px] text-blue-700 bg-blue-50 border border-blue-100 rounded p-1.5 mt-1.5 leading-snug">
+                            <b>Formato recomendado:</b> Envie a arte em tamanho <b>A4 (retrato) ou proporção equivalente</b>. O sistema ajusta automaticamente para todos os tamanhos de cartaz (1, 2 ou 4 por folha) sem cortar nenhuma informação.
+                        </p>
+                        <button id="clearFullBgBtn" class="text-[10px] font-bold text-red-500 hover:text-red-700 mt-1 hidden underline">Remover Arte Completa</button>
                     </div>
                 </div>
 
@@ -487,7 +508,7 @@
         try { app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app); } catch (e) { console.warn("Erro no Firebase", e); }
 
         const state = {
-            headerImg: null, footerImg: null, logoImg: null, clubLogoImg: null, products: [], 
+            headerImg: null, footerImg: null, fullBgImg: null, logoImg: null, clubLogoImg: null, products: [], 
             settings: {
                 themeMode: 'image', posterBgColor: "#ffffff",
                 autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a",
@@ -506,8 +527,8 @@
             loginOverlay: document.getElementById('loginOverlay'), loginForm: document.getElementById('loginForm'),
             loginEmail: document.getElementById('loginEmail'), loginPassword: document.getElementById('loginPassword'),
             loginBtn: document.getElementById('loginBtn'), loginError: document.getElementById('loginError'), logoutBtn: document.getElementById('logoutBtn'),
-            headerUpload: document.getElementById('headerUpload'), footerUpload: document.getElementById('footerUpload'),
-            clearHeaderBtn: document.getElementById('clearHeaderBtn'), clearFooterBtn: document.getElementById('clearFooterBtn'),
+            headerUpload: document.getElementById('headerUpload'), footerUpload: document.getElementById('footerUpload'), fullBgUpload: document.getElementById('fullBgUpload'),
+            clearHeaderBtn: document.getElementById('clearHeaderBtn'), clearFooterBtn: document.getElementById('clearFooterBtn'), clearFullBgBtn: document.getElementById('clearFullBgBtn'),
             logoUpload: document.getElementById('logoUpload'), clearLogoBtn: document.getElementById('clearLogoBtn'),
             clubLogoUpload: document.getElementById('clubLogoUpload'), clearClubLogoBtn: document.getElementById('clearClubLogoBtn'), clubLogoGlobalScale: document.getElementById('clubLogoGlobalScale'), clubLogoSizeDisplay: document.getElementById('clubLogoSizeDisplay'),
             posterBgColor: document.getElementById('posterBgColor'), tabImgBtn: document.getElementById('tabImgBtn'), tabAutoBtn: document.getElementById('tabAutoBtn'), panelImage: document.getElementById('panelImage'), panelAuto: document.getElementById('panelAuto'), presetBtns: document.querySelectorAll('.preset-btn'),
@@ -593,7 +614,7 @@
                 if (currentProjectId && name !== loadedProjectName) projectId = generateUUID(); 
                 else if (!currentProjectId) projectId = generateUUID();
                 
-                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'campaigns', projectId), { name, headerImg: state.headerImg, footerImg: state.footerImg, logoImg: state.logoImg, clubLogoImg: state.clubLogoImg, products: state.products, settings: state.settings, updatedAt: serverTimestamp() });
+                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'campaigns', projectId), { name, headerImg: state.headerImg, footerImg: state.footerImg, fullBgImg: state.fullBgImg, logoImg: state.logoImg, clubLogoImg: state.clubLogoImg, products: state.products, settings: state.settings, updatedAt: serverTimestamp() });
                 currentProjectId = projectId; loadedProjectName = name; showToast("Campanha salva com sucesso!", "success");
             } catch (error) { 
                 console.error("Erro ao salvar no Firebase:", error);
@@ -618,12 +639,13 @@
 
         function loadProjectData(id, data) {
             currentProjectId = id; loadedProjectName = data.name || ''; els.projectName.value = loadedProjectName;
-            state.headerImg = data.headerImg || null; state.footerImg = data.footerImg || null; state.logoImg = data.logoImg || null; state.clubLogoImg = data.clubLogoImg || null; state.products = data.products || [];
+            state.headerImg = data.headerImg || null; state.footerImg = data.footerImg || null; state.fullBgImg = data.fullBgImg || null; state.logoImg = data.logoImg || null; state.clubLogoImg = data.clubLogoImg || null; state.products = data.products || [];
             
             if(state.logoImg) els.clearLogoBtn.classList.remove('hidden'); else els.clearLogoBtn.classList.add('hidden');
             if(state.clubLogoImg) els.clearClubLogoBtn.classList.remove('hidden'); else els.clearClubLogoBtn.classList.add('hidden');
             if(state.headerImg) els.clearHeaderBtn.classList.remove('hidden'); else els.clearHeaderBtn.classList.add('hidden');
             if(state.footerImg) els.clearFooterBtn.classList.remove('hidden'); else els.clearFooterBtn.classList.add('hidden');
+            if(state.fullBgImg) els.clearFullBgBtn.classList.remove('hidden'); else els.clearFullBgBtn.classList.add('hidden');
 
             if (data.settings) state.settings = { ...state.settings, ...data.settings };
             switchTab(state.settings.themeMode);
@@ -664,6 +686,7 @@
                 state.clubLogoImg = null; els.clubLogoUpload.value = ''; els.clearClubLogoBtn.classList.add('hidden');
                 state.headerImg = null; els.headerUpload.value = ''; els.clearHeaderBtn.classList.add('hidden');
                 state.footerImg = null; els.footerUpload.value = ''; els.clearFooterBtn.classList.add('hidden');
+                state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden');
                 
                 els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.excelUpload.value = ''; els.validityText.value = '';
                 state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Anton', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR", textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 } };
@@ -732,16 +755,30 @@
             reader.onload = (event) => {
                 const img = new Image();
                 img.onload = () => {
-                    const canvas = document.createElement('canvas'); let width = img.width, height = img.height; const MAX_WIDTH = (stateKey === 'logoImg' || stateKey === 'clubLogoImg') ? 1000 : 2480; 
+                    const canvas = document.createElement('canvas'); let width = img.width, height = img.height;
+                    let MAX_WIDTH = 2480;
+                    if (stateKey === 'logoImg' || stateKey === 'clubLogoImg') MAX_WIDTH = 1000;
+                    else if (stateKey === 'fullBgImg') MAX_WIDTH = 1600;
                     if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
                     canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d');
                     if(stateKey !== 'logoImg' && stateKey !== 'clubLogoImg') { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height); }
                     ctx.drawImage(img, 0, 0, width, height);
-                    state[stateKey] = canvas.toDataURL((stateKey === 'logoImg' || stateKey === 'clubLogoImg') ? 'image/png' : 'image/jpeg', 0.75);
+                    if (stateKey === 'fullBgImg') {
+                        let quality = 0.78;
+                        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        while (dataUrl.length > 550000 && quality > 0.35) {
+                            quality -= 0.1;
+                            dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        }
+                        state[stateKey] = dataUrl;
+                    } else {
+                        state[stateKey] = canvas.toDataURL((stateKey === 'logoImg' || stateKey === 'clubLogoImg') ? 'image/png' : 'image/jpeg', 0.75);
+                    }
                     if(stateKey === 'logoImg') els.clearLogoBtn.classList.remove('hidden');
                     if(stateKey === 'clubLogoImg') els.clearClubLogoBtn.classList.remove('hidden');
                     if(stateKey === 'headerImg') els.clearHeaderBtn.classList.remove('hidden');
                     if(stateKey === 'footerImg') els.clearFooterBtn.classList.remove('hidden');
+                    if(stateKey === 'fullBgImg') els.clearFullBgBtn.classList.remove('hidden');
                     renderPosters();
                 }; img.src = event.target.result;
             }; reader.readAsDataURL(file);
@@ -844,10 +881,11 @@
             root.style.setProperty('--font-family', s.fontFamily); root.style.setProperty('--prod-color', s.prodColor); root.style.setProperty('--price-color', s.priceColor);
             root.style.setProperty('--poster-bg', s.posterBgColor); root.style.setProperty('--logo-x', `${s.logoX}%`); root.style.setProperty('--logo-y', `${s.logoY}%`); root.style.setProperty('--logo-w', `${s.logoW}%`);
             
-            let headerHTML = ''; let footerHTML = '';
+            let headerHTML = ''; let footerHTML = ''; let fullBgHTML = '';
             const logoHTML = state.logoImg ? `<div class="logo-container"><img src="${state.logoImg}" class="poster-logo" alt="Logo"><div class="resize-handle"></div></div>` : '';
 
             if (s.themeMode === 'image') {
+                fullBgHTML = state.fullBgImg ? `<img src="${state.fullBgImg}" class="poster-full-bg" alt="Arte Completa">` : '';
                 headerHTML = state.headerImg ? `<img src="${state.headerImg}" class="poster-header" alt="Cabeçalho">` : '';
                 footerHTML = state.footerImg ? `<img src="${state.footerImg}" class="poster-footer" alt="Rodapé">` : '';
             } else {
@@ -858,7 +896,7 @@
 
             if (state.products.length === 0) {
                 els.pageCountDisplay.textContent = `Páginas: 0`; els.dynamicPrintStyle.innerHTML = "@page { margin: 0; }";
-                els.previewContainer.innerHTML = `<div class="a4-page layout-1"><div class="poster">${logoHTML}${headerHTML}<div class="poster-body text-gray-400"><svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-2 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg><p class="font-bold text-xl mb-1">Vazio</p></div>${footerHTML}</div></div>`;
+                els.previewContainer.innerHTML = `<div class="a4-page layout-1"><div class="poster">${fullBgHTML}${logoHTML}${headerHTML}<div class="poster-body text-gray-400"><svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-2 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg><p class="font-bold text-xl mb-1">Vazio</p></div>${footerHTML}</div></div>`;
                 return;
             }
 
@@ -967,6 +1005,7 @@
                     const addTextBtnHTML = `<button class="add-text-btn no-print" onclick="addCustomText(${oIdx})">+ INSERIR TEXTO</button>`;
 
                     pageDiv.innerHTML += `<div class="poster">
+                        ${fullBgHTML}
                         ${addTextBtnHTML}
                         ${logoHTML}${headerHTML}
                         <div class="poster-body" style="padding: 2%;">
@@ -1122,8 +1161,9 @@
         els.clearClubLogoBtn.addEventListener('click', () => { state.clubLogoImg = null; els.clubLogoUpload.value = ''; els.clearClubLogoBtn.classList.add('hidden'); renderPosters(); });
         els.clearHeaderBtn.addEventListener('click', () => { state.headerImg = null; els.headerUpload.value = ''; els.clearHeaderBtn.classList.add('hidden'); renderPosters(); });
         els.clearFooterBtn.addEventListener('click', () => { state.footerImg = null; els.footerUpload.value = ''; els.clearFooterBtn.classList.add('hidden'); renderPosters(); });
+        els.clearFullBgBtn.addEventListener('click', () => { state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden'); renderPosters(); });
 
-        els.headerUpload.addEventListener('change', (e) => handleImageUpload(e, 'headerImg')); els.footerUpload.addEventListener('change', (e) => handleImageUpload(e, 'footerImg')); els.logoUpload.addEventListener('change', (e) => handleImageUpload(e, 'logoImg')); els.clubLogoUpload.addEventListener('change', (e) => handleImageUpload(e, 'clubLogoImg')); els.excelUpload.addEventListener('change', handleExcelUpload);
+        els.headerUpload.addEventListener('change', (e) => handleImageUpload(e, 'headerImg')); els.footerUpload.addEventListener('change', (e) => handleImageUpload(e, 'footerImg')); els.fullBgUpload.addEventListener('change', (e) => handleImageUpload(e, 'fullBgImg')); els.logoUpload.addEventListener('change', (e) => handleImageUpload(e, 'logoImg')); els.clubLogoUpload.addEventListener('change', (e) => handleImageUpload(e, 'clubLogoImg')); els.excelUpload.addEventListener('change', handleExcelUpload);
         els.posterBgColor.addEventListener('input', (e) => { state.settings.posterBgColor = e.target.value; renderPosters(); });
         els.autoHeaderBg.addEventListener('input', (e) => { state.settings.autoThemeHeaderBg = e.target.value; renderPosters(); }); els.autoTextColor.addEventListener('input', (e) => { state.settings.autoThemeTextColor = e.target.value; renderPosters(); }); els.autoFooterBg.addEventListener('input', (e) => { state.settings.autoThemeFooterBg = e.target.value; renderPosters(); });
         els.autoThemeText.addEventListener('input', (e) => { state.settings.autoThemeText = e.target.value.toUpperCase(); renderPosters(); }); els.autoThemeSecondaryText.addEventListener('input', (e) => { state.settings.autoThemeSecondaryText = e.target.value.toUpperCase(); renderPosters(); });

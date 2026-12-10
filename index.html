@@ -128,6 +128,15 @@
             position: absolute; bottom: -6px; right: -6px; width: 16px; height: 16px; background-color: #10b981; border: 2px solid white; border-radius: 50%; cursor: se-resize; display: none; z-index: 50; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
         }
 
+        .custom-text-color-picker {
+            position: absolute; top: -10px; right: -10px; width: 20px; height: 20px; padding: 0; border: 2px solid white; border-radius: 50%; cursor: pointer; display: none; z-index: 60; box-shadow: 0 1px 3px rgba(0,0,0,0.4); overflow: hidden; background: transparent;
+        }
+        .custom-text-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+        .custom-text-color-picker::-webkit-color-swatch { border: none; border-radius: 50%; }
+        .editable-element:hover .custom-text-color-picker,
+        .editable-element:active .custom-text-color-picker,
+        .custom-text-color-picker:focus { display: block; }
+
         .add-text-btn {
             position: absolute; top: 10px; right: 10px; background-color: #3b82f6; color: white; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 900; cursor: pointer; z-index: 60; display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.2); border: 1px solid #1d4ed8; text-transform: uppercase;
         }
@@ -142,6 +151,7 @@
             .resize-handle { display: none !important; }
             .editable-element { border: none !important; }
             .element-resize-handle { display: none !important; }
+            .custom-text-color-picker { display: none !important; }
             .add-text-btn { display: none !important; }
 
             /* SOLUÇÃO DE IMPRESSÃO: Liberando a rolagem da tela */
@@ -970,6 +980,7 @@
                 if (!state.products[index].customTexts) state.products[index].customTexts = [];
                 state.products[index].customTexts.push({
                     text: text.toUpperCase(),
+                    color: state.settings.priceColor,
                     transform: { x: 0, y: 0, scale: 1 }
                 });
                 renderPosters();
@@ -1051,7 +1062,7 @@
                     if (!prod.prefixTransform) prod.prefixTransform = { x: 0, y: 0, scale: 1 };
                     if (!prod.customTexts) prod.customTexts = [];
                     
-                    const nameSize = pBase * prod.nameTransform.scale; 
+                    const nameSize = (pBase * 0.5) * prod.nameTransform.scale; 
                     const priceSize = prBase * prod.priceTransform.scale; 
                     const priceF = splitPrice(prod.price);
                     
@@ -1095,9 +1106,11 @@
 
                     let customTextsHTML = '';
                     prod.customTexts.forEach((ct, ctIdx) => {
+                        const ctColor = ct.color || s.priceColor;
                         customTextsHTML += `
-                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${s.priceColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
+                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${ctColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
                             ${ct.text}
+                            <input type="color" class="custom-text-color-picker no-print" value="${ctColor}" title="Alterar cor deste texto">
                             <div class="element-resize-handle no-print"></div>
                         </div>`;
                     });
@@ -1112,7 +1125,7 @@
                             
                             ${customTextsHTML}
 
-                            <div class="product-name editable-element" data-index="${oIdx}" data-type="name" title="Dê 2 cliques para editar o texto" style="transform: translate(${prod.nameTransform.x}px, ${prod.nameTransform.y}px); font-size: ${nameSize}rem; font-weight: 900; line-height: 1.05; text-transform: uppercase;">
+                            <div class="product-name editable-element" data-index="${oIdx}" data-type="name" title="Dê 2 cliques para editar o texto" style="transform: translate(${prod.nameTransform.x}px, ${prod.nameTransform.y}px); font-size: ${nameSize}rem; color: ${s.prodColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase;">
                                 ${prod.name}
                                 <div class="element-resize-handle no-print"></div>
                             </div>
@@ -1149,6 +1162,7 @@
         let isDraggingElement = false, isResizingElement = false, activeElIndex = -1, activeElType = null, activeDomElement = null, startElX, startElY, startElScale, activeCtIndex = -1;
 
         document.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.custom-text-color-picker')) return;
             const elResizeHandle = e.target.closest('.element-resize-handle'); const editableEl = e.target.closest('.editable-element');
             if (elResizeHandle) { 
                 isResizingElement = true; activeDomElement = editableEl; 
@@ -1186,6 +1200,20 @@
             if (!state.logoImg) return;
             if (e.target.classList.contains('resize-handle')) { isResizingLogo = true; activePoster = e.target.closest('.poster'); startMouseX = e.clientX; startLogoW = state.settings.logoW; e.preventDefault(); } 
             else if (e.target.closest('.logo-container')) { isDraggingLogo = true; activePoster = e.target.closest('.poster'); startMouseX = e.clientX; startMouseY = e.clientY; startLogoX = state.settings.logoX; startLogoY = state.settings.logoY; e.preventDefault(); }
+        });
+
+        document.addEventListener('input', (e) => {
+            if (e.target.classList.contains('custom-text-color-picker')) {
+                const editableEl = e.target.closest('.editable-element');
+                if (!editableEl) return;
+                const idx = parseInt(editableEl.dataset.index);
+                const ctIdx = parseInt(editableEl.dataset.ctidx);
+                const newColor = e.target.value;
+                if (state.products[idx] && state.products[idx].customTexts && state.products[idx].customTexts[ctIdx]) {
+                    state.products[idx].customTexts[ctIdx].color = newColor;
+                    editableEl.style.color = newColor;
+                }
+            }
         });
 
         document.addEventListener('mousemove', (e) => {
@@ -1233,7 +1261,7 @@
                     pBase *= (s.prodFontScale / 100); prBase *= (s.priceFontScale / 100);
                     
                     let baseSize;
-                    if (activeElType === 'name') baseSize = pBase;
+                    if (activeElType === 'name') baseSize = pBase * 0.5;
                     else if (activeElType === 'priceRegular') baseSize = prBase * 0.40 * (s.priceRegularFontScale / 100);
                     else if (activeElType === 'prefix') baseSize = prBase * 0.40;
                     else baseSize = prBase;
@@ -1288,6 +1316,7 @@
         els.printBtn.addEventListener('click', () => { if(state.products.length === 0) return showToast("Adicione produtos antes de imprimir!", "error"); window.print(); });
 
         document.addEventListener('dblclick', (e) => {
+            if (e.target.closest('.custom-text-color-picker')) return;
             const editableEl = e.target.closest('.editable-element');
             if (!editableEl) return;
             

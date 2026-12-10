@@ -401,10 +401,16 @@
                 </div>
 
                 <div class="bg-green-50 p-3 rounded-md border border-green-200 shadow-sm">
-                    <label class="block text-sm font-bold text-green-800 mb-1">Importar Planilha Inteligente (.xlsx, .csv)</label>
-                    <div id="excelInstructions" class="text-[10px] text-green-700 mb-2 bg-green-100 p-1.5 rounded transition-all">
-                        <b>Modo Simples:</b> Produto | Preço <br>
-                        <b>Modo Inteligente (Auto-Layout):</b> Use as colunas "Grande", "Médio" e "Pequeno" com quantidades.
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <label class="block text-sm font-bold text-green-800">Importar Planilha (.xlsx, .csv)</label>
+                        <button type="button" id="downloadTemplateBtn" class="text-[10px] font-bold bg-white hover:bg-green-600 text-green-800 hover:text-white border border-green-300 px-2 py-1 rounded shadow-sm transition flex items-center gap-1 shrink-0" title="Baixar modelo padrão pronto para preencher">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                            Baixar Planilha Padrão
+                        </button>
+                    </div>
+                    <div id="excelInstructions" class="text-[10px] text-green-700 mb-2 bg-green-100 p-1.5 rounded transition-all leading-snug">
+                        <b>Planilha Única:</b> Produto | Preço Normal | Preço Promo | Grande | Médio | Pequeno.<br>
+                        Itens com apenas 1 preço viram oferta simples automaticamente; sem tamanho preenchido, gera 1 no layout padrão.
                     </div>
                     <input type="file" id="excelUpload" accept=".xlsx, .xls, .csv" class="block w-full text-sm text-green-700 file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:text-xs file:font-bold file:bg-green-600 file:text-white hover:file:bg-green-700 cursor-pointer">
                 </div>
@@ -460,12 +466,12 @@
                     </div>
 
                     <div id="clubTextControl" class="hidden grid grid-cols-2 gap-2 mt-2">
-                        <div><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 1 (Clube)</label><input type="text" id="textClubNormal" value="CLIENTE" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
-                        <div><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 2 (Clube)</label><input type="text" id="textClubPromo" value="CLUBE" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
+                        <div><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 1 (Clube)</label><input type="text" id="textClubNormal" value="PREÇO NORMAL" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
+                        <div><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 2 (Clube)</label><input type="text" id="textClubPromo" value="CLIENTE CLUBE" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 mt-2" id="dePorTextControl">
-                        <div id="textPromo1"><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 1 (Normal)</label><input type="text" id="textPromoDe" value="PREÇO NORMAL R$" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
+                        <div id="textPromo1"><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 1 (Normal)</label><input type="text" id="textPromoDe" value="DE" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
                         <div id="textPromo2"><label class="block text-[10px] font-bold text-gray-600 mb-1">Texto 2 (Promo)</label><input type="text" id="textPromoPor" value="POR" class="w-full text-xs border-gray-300 rounded border p-1 outline-none uppercase font-bold"></div>
                     </div>
                     
@@ -834,8 +840,8 @@
                 prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1,
                 logoX: 2, logoY: 2, logoW: 28,
                 promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100,
-                textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR",
-                textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100,
+                textPromoDe: "DE", textPromoPor: "POR",
+                textClubNormal: "PREÇO NORMAL", textClubPromo: "CLIENTE CLUBE", clubLogoGlobalScale: 100,
                 validityText: "", validityTransform: { x: 0, y: 0, scale: 1 },
                 syncFamilyEdits: true
             }
@@ -850,7 +856,7 @@
             logoUpload: document.getElementById('logoUpload'), clearLogoBtn: document.getElementById('clearLogoBtn'),
             clubLogoUpload: document.getElementById('clubLogoUpload'), clearClubLogoBtn: document.getElementById('clearClubLogoBtn'), clubLogoGlobalScale: document.getElementById('clubLogoGlobalScale'), clubLogoSizeDisplay: document.getElementById('clubLogoSizeDisplay'),
             posterBgColor: document.getElementById('posterBgColor'), tabImgBtn: document.getElementById('tabImgBtn'), tabAutoBtn: document.getElementById('tabAutoBtn'), panelImage: document.getElementById('panelImage'), panelAuto: document.getElementById('panelAuto'), presetBtns: document.querySelectorAll('.preset-btn'),
-            autoHeaderBg: document.getElementById('autoHeaderBg'), autoTextColor: document.getElementById('autoTextColor'), autoFooterBg: document.getElementById('autoFooterBg'), autoThemeText: document.getElementById('autoThemeText'), autoThemeSecondaryText: document.getElementById('autoThemeSecondaryText'), autoTitleScale: document.getElementById('autoTitleScale'), autoSubScale: document.getElementById('autoSubScale'), autoTitleSizeDisplay: document.getElementById('autoTitleSizeDisplay'), autoSubSizeDisplay: document.getElementById('autoSubSizeDisplay'), excelUpload: document.getElementById('excelUpload'), excelInstructions: document.getElementById('excelInstructions'),
+            autoHeaderBg: document.getElementById('autoHeaderBg'), autoTextColor: document.getElementById('autoTextColor'), autoFooterBg: document.getElementById('autoFooterBg'), autoThemeText: document.getElementById('autoThemeText'), autoThemeSecondaryText: document.getElementById('autoThemeSecondaryText'), autoTitleScale: document.getElementById('autoTitleScale'), autoSubScale: document.getElementById('autoSubScale'), autoTitleSizeDisplay: document.getElementById('autoTitleSizeDisplay'), autoSubSizeDisplay: document.getElementById('autoSubSizeDisplay'), excelUpload: document.getElementById('excelUpload'), downloadTemplateBtn: document.getElementById('downloadTemplateBtn'), excelInstructions: document.getElementById('excelInstructions'),
             fontFamily: document.getElementById('fontFamily'), prodColor: document.getElementById('prodColor'), priceColor: document.getElementById('priceColor'), prodFontSizeScale: document.getElementById('prodFontSizeScale'), priceFontSizeScale: document.getElementById('priceFontSizeScale'), prodFontSizeDisplay: document.getElementById('prodFontSizeDisplay'), priceFontSizeDisplay: document.getElementById('priceFontSizeDisplay'), layoutBtns: document.querySelectorAll('.layout-btn'),
             printBtn: document.getElementById('printBtn'), previewContainer: document.getElementById('previewContainer'), pageCountDisplay: document.getElementById('pageCountDisplay'), dynamicPrintStyle: document.getElementById('dynamicPrintStyle'), toastContainer: document.getElementById('toastContainer'),
             projectName: document.getElementById('projectName'), saveProjectBtn: document.getElementById('saveProjectBtn'), savedProjectsList: document.getElementById('savedProjectsList'), cloudStatus: document.getElementById('cloudStatus'),
@@ -1000,8 +1006,8 @@
             els.prodFontSizeScale.value = state.settings.prodFontScale; els.priceFontSizeScale.value = state.settings.priceFontScale;
             els.prodFontSizeDisplay.textContent = `${state.settings.prodFontScale}%`; els.priceFontSizeDisplay.textContent = `${state.settings.priceFontScale}%`;
             
-            els.textPromoDe.value = state.settings.textPromoDe || "PREÇO NORMAL R$"; els.textPromoPor.value = state.settings.textPromoPor || "POR";
-            els.textClubNormal.value = state.settings.textClubNormal || "CLIENTE"; els.textClubPromo.value = state.settings.textClubPromo || "CLUBE";
+            els.textPromoDe.value = state.settings.textPromoDe || "DE"; els.textPromoPor.value = state.settings.textPromoPor || "POR";
+            els.textClubNormal.value = state.settings.textClubNormal || "PREÇO NORMAL"; els.textClubPromo.value = state.settings.textClubPromo || "CLIENTE CLUBE";
             els.priceRegularColor.value = state.settings.priceRegularColor || "#9ca3af";
             els.priceRegularFontSizeScale.value = state.settings.priceRegularFontScale || 100; els.priceRegularSizeDisplay.textContent = `${state.settings.priceRegularFontScale || 100}%`;
             els.clubLogoGlobalScale.value = state.settings.clubLogoGlobalScale || 100; els.clubLogoSizeDisplay.textContent = `${state.settings.clubLogoGlobalScale || 100}%`;
@@ -1032,11 +1038,12 @@
                 state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden');
                 
                 els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.excelUpload.value = ''; els.validityText.value = '';
-                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR", textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 }, syncFamilyEdits: true };
+                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "DE", textPromoPor: "POR", textClubNormal: "PREÇO NORMAL", textClubPromo: "CLIENTE CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 }, syncFamilyEdits: true };
                 els.syncFamilyToggle.checked = true;
                 
                 switchTab('image'); els.promoType.value = 'normal'; updatePromoUI();
                 els.posterBgColor.value = "#ffffff"; els.autoHeaderBg.value = "#ef4444"; els.autoTextColor.value = "#fef08a"; els.autoFooterBg.value = "#dc2626"; els.autoThemeText.value = "OFERTA IMPERDÍVEL"; els.autoThemeSecondaryText.value = "APROVEITE NOSSAS PROMOÇÕES"; els.fontFamily.value = "'Inter', sans-serif"; els.prodColor.value = "#1f2937"; els.priceColor.value = "#ef4444"; els.priceRegularColor.value = "#9ca3af";
+                els.textPromoDe.value = "DE"; els.textPromoPor.value = "POR"; els.textClubNormal.value = "PREÇO NORMAL"; els.textClubPromo.value = "CLIENTE CLUBE";
                 els.prodFontSizeScale.value = 100; els.priceFontSizeScale.value = 100; els.priceRegularFontSizeScale.value = 100; els.clubLogoGlobalScale.value = 100; els.autoTitleScale.value = 100; els.autoSubScale.value = 100;
                 els.prodFontSizeDisplay.textContent = "100%"; els.priceFontSizeDisplay.textContent = "100%"; els.priceRegularSizeDisplay.textContent = "100%"; els.clubLogoSizeDisplay.textContent = "100%"; els.autoTitleSizeDisplay.textContent = "100%"; els.autoSubSizeDisplay.textContent = "100%";
                 
@@ -1158,9 +1165,14 @@
                             nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: []
                         });
 
-                        for(let i=0; i<qG; i++) { state.products.push(createProd(1)); importedCount++; }
-                        for(let i=0; i<qM; i++) { state.products.push(createProd(2)); importedCount++; }
-                        for(let i=0; i<qP; i++) { state.products.push(createProd(4)); importedCount++; }
+                        if (qG === 0 && qM === 0 && qP === 0) {
+                            state.products.push(createProd(null));
+                            importedCount++;
+                        } else {
+                            for(let i=0; i<qG; i++) { state.products.push(createProd(1)); importedCount++; }
+                            for(let i=0; i<qM; i++) { state.products.push(createProd(2)); importedCount++; }
+                            for(let i=0; i<qP; i++) { state.products.push(createProd(4)); importedCount++; }
+                        }
                     });
                     if(importedCount > 0) showToast(`${importedCount} cartazes gerados via Planilha Inteligente!`, "success");
                 } else {
@@ -1192,6 +1204,27 @@
                 renderPosters(); 
                 e.target.value = ''; 
             }; reader.readAsArrayBuffer(file);
+        }
+
+        function downloadExcelTemplate() {
+            const templateData = [
+                ["Produto", "Preço Normal", "Preço Promo", "Grande", "Médio", "Pequeno"],
+                ["ARROZ TIPO 1 5KG", 29.90, 24.90, 1, 2, 4],
+                ["AÇÚCAR CRISTAL 1KG", 4.99, "", 0, 1, 2]
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(templateData);
+            ws['!cols'] = [
+                { wch: 32 },
+                { wch: 15 },
+                { wch: 15 },
+                { wch: 10 },
+                { wch: 10 },
+                { wch: 10 }
+            ];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Ofertas");
+            XLSX.writeFile(wb, "Modelo_Planilha_PromoPrint.xlsx");
+            showToast("Planilha modelo baixada!", "success");
         }
 
         const DEFAULT_CUSTOM_FONT = "'Inter', sans-serif";
@@ -1472,7 +1505,8 @@
                     let priceRegularHTML = ''; 
                     let prefixHTML = '';
                     
-                    if (s.promoType === 'club' || s.promoType === 'from_to') {
+                    const hasTwoPrices = Boolean(prod.priceRegular && String(prod.priceRegular).trim() !== '');
+                    if ((s.promoType === 'club' || s.promoType === 'from_to') && hasTwoPrices) {
                         const currentTextTop = prod.customTextTop !== undefined ? prod.customTextTop : globalTextTop;
                         const currentTextBottom = prod.customTextBottom !== undefined ? prod.customTextBottom : globalTextBottom;
                         
@@ -1887,7 +1921,7 @@
         els.addManualBtn.addEventListener('click', () => {
             const name = els.manualProdName.value.trim(), price = els.manualProdPrice.value.trim(), priceReg = els.manualProdPriceRegular.value.trim();
             if (!name || !price) return showToast("Preencha nome e preço principal.", "error");
-            state.products.push({ groupId: generateUUID(), name: name.toUpperCase(), price: formatPrice(price), priceRegular: formatPrice(priceReg), forcedLayout: null, nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: [] });
+            state.products.push({ groupId: generateUUID(), name: name.toUpperCase(), price: formatPrice(price), priceRegular: priceReg ? formatPrice(priceReg) : '', forcedLayout: null, nameTransform: { x: 0, y: 0, scale: 1 }, priceTransform: { x: 0, y: 0, scale: 1 }, priceRegularTransform: { x: 0, y: 0, scale: 1 }, prefixTransform: { x: 0, y: 0, scale: 1 }, customTexts: [] });
             els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.manualProdName.focus(); renderPosters(); showToast("Inserido!", "success");
         });
 
@@ -1897,7 +1931,7 @@
         els.clearFooterBtn.addEventListener('click', () => { state.footerImg = null; els.footerUpload.value = ''; els.clearFooterBtn.classList.add('hidden'); renderPosters(); });
         els.clearFullBgBtn.addEventListener('click', () => { state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden'); renderPosters(); });
 
-        els.headerUpload.addEventListener('change', (e) => handleImageUpload(e, 'headerImg')); els.footerUpload.addEventListener('change', (e) => handleImageUpload(e, 'footerImg')); els.fullBgUpload.addEventListener('change', (e) => handleImageUpload(e, 'fullBgImg')); els.logoUpload.addEventListener('change', (e) => handleImageUpload(e, 'logoImg')); els.clubLogoUpload.addEventListener('change', (e) => handleImageUpload(e, 'clubLogoImg')); els.excelUpload.addEventListener('change', handleExcelUpload);
+        els.headerUpload.addEventListener('change', (e) => handleImageUpload(e, 'headerImg')); els.footerUpload.addEventListener('change', (e) => handleImageUpload(e, 'footerImg')); els.fullBgUpload.addEventListener('change', (e) => handleImageUpload(e, 'fullBgImg')); els.logoUpload.addEventListener('change', (e) => handleImageUpload(e, 'logoImg')); els.clubLogoUpload.addEventListener('change', (e) => handleImageUpload(e, 'clubLogoImg')); els.excelUpload.addEventListener('change', handleExcelUpload); els.downloadTemplateBtn.addEventListener('click', downloadExcelTemplate);
         els.posterBgColor.addEventListener('input', (e) => { state.settings.posterBgColor = e.target.value; renderPosters(); });
         els.autoHeaderBg.addEventListener('input', (e) => { state.settings.autoThemeHeaderBg = e.target.value; renderPosters(); }); els.autoTextColor.addEventListener('input', (e) => { state.settings.autoThemeTextColor = e.target.value; renderPosters(); }); els.autoFooterBg.addEventListener('input', (e) => { state.settings.autoThemeFooterBg = e.target.value; renderPosters(); });
         els.autoThemeText.addEventListener('input', (e) => { state.settings.autoThemeText = e.target.value.toUpperCase(); renderPosters(); }); els.autoThemeSecondaryText.addEventListener('input', (e) => { state.settings.autoThemeSecondaryText = e.target.value.toUpperCase(); renderPosters(); });

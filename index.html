@@ -360,7 +360,7 @@
                             <option value="'Caveat', cursive">Caveat (Manuscrita / Dinâmica)</option>
                         </optgroup>
                         <optgroup label="Padrões e Clássicas">
-                            <option value="'Inter', sans-serif">Inter (Limpa e Moderna)</option>
+                            <option value="'Inter', sans-serif" selected>Inter (Limpa e Moderna)</option>
                             <option value="'Oswald', sans-serif">Oswald (Clássica Varejo)</option>
                             <option value="'Roboto', sans-serif">Roboto (Padrão)</option>
                         </optgroup>
@@ -487,6 +487,111 @@
             });
         }
 
+        // Otimizador invisível de imagens (WebP com fallback automático + controle de orçamento Firestore)
+        const supportsWebP = (() => {
+            try {
+                const c = document.createElement('canvas');
+                c.width = 1; c.height = 1;
+                return c.toDataURL('image/webp').startsWith('data:image/webp');
+            } catch (e) { return false; }
+        })();
+
+        const IMAGE_PROFILES = {
+            logoImg:     { maxWidth: 800,  maxBytes: 240000, preserveAlpha: true },
+            clubLogoImg: { maxWidth: 800,  maxBytes: 240000, preserveAlpha: true },
+            headerImg:   { maxWidth: 1600, maxBytes: 250000, preserveAlpha: false },
+            footerImg:   { maxWidth: 1600, maxBytes: 250000, preserveAlpha: false },
+            fullBgImg:   { maxWidth: 1240, maxBytes: 280000, preserveAlpha: false }
+        };
+
+        function compressImageToBudget(img, { maxWidth, maxBytes, preserveAlpha }) {
+            let width = img.width;
+            let height = img.height;
+            const maxHeight = Math.round(maxWidth * 1.6);
+
+            if (width > maxWidth) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+            }
+            if (height > maxHeight) {
+                width = Math.round((width * maxHeight) / height);
+                height = maxHeight;
+            }
+
+            const mimeType = supportsWebP ? 'image/webp' : (preserveAlpha ? 'image/png' : 'image/jpeg');
+            const isLossy = mimeType !== 'image/png';
+
+            const encodeAt = (w, h, quality) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(w));
+                canvas.height = Math.max(1, Math.round(h));
+                const ctx = canvas.getContext('2d');
+                if (!preserveAlpha) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                return isLossy ? canvas.toDataURL(mimeType, quality) : canvas.toDataURL(mimeType);
+            };
+
+            let dataUrl = encodeAt(width, height, 0.80);
+            if (dataUrl.length <= maxBytes) return dataUrl;
+
+            if (isLossy) {
+                dataUrl = encodeAt(width, height, 0.62);
+                if (dataUrl.length <= maxBytes) return dataUrl;
+
+                dataUrl = encodeAt(width, height, 0.46);
+                if (dataUrl.length <= maxBytes) return dataUrl;
+            }
+
+            // Último ajuste proporcional de dimensão (garante aderência ao orçamento sem travar)
+            const ratio = Math.max(0.45, Math.min(0.85, Math.sqrt(maxBytes / dataUrl.length) * 0.9));
+            return encodeAt(width * ratio, height * ratio, 0.65);
+        }
+
+        function recompressDataUrl(dataUrl, profile, customMaxBytes) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        resolve(compressImageToBudget(img, {
+                            maxWidth: profile.maxWidth,
+                            maxBytes: customMaxBytes,
+                            preserveAlpha: profile.preserveAlpha
+                        }));
+                    } catch (e) {
+                        resolve(dataUrl);
+                    }
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        async function ensurePayloadBudget(payload) {
+            const MAX_DOC_BYTES = 880000; // Margem segura abaixo do limite de 1 MiB do Firestore
+            const calcSize = (obj) => new Blob([JSON.stringify(obj)]).size;
+            if (calcSize(payload) <= MAX_DOC_BYTES) return payload;
+
+            const imageKeys = Object.keys(IMAGE_PROFILES).filter(k => typeof payload[k] === 'string' && payload[k].length > 0);
+            if (imageKeys.length === 0) return payload;
+
+            const nonImageObj = { ...payload };
+            imageKeys.forEach(k => { nonImageObj[k] = null; });
+            const baseSize = calcSize(nonImageObj);
+            const availableForImages = Math.max(120000, MAX_DOC_BYTES - baseSize - 20000);
+            const perImageBudget = Math.floor(availableForImages / imageKeys.length);
+
+            for (const key of imageKeys) {
+                const targetBytes = Math.min(IMAGE_PROFILES[key].maxBytes, perImageBudget);
+                if (payload[key].length > targetBytes) {
+                    payload[key] = await recompressDataUrl(payload[key], IMAGE_PROFILES[key], targetBytes);
+                }
+            }
+            return payload;
+        }
+
         const firebaseConfig = {
             apiKey: "AIzaSyDB81varVquhypzkLfbf6bf2RiNX4fcPL4",
             authDomain: "promoprint-maker.firebaseapp.com",
@@ -513,7 +618,7 @@
                 themeMode: 'image', posterBgColor: "#ffffff",
                 autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a",
                 autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES",
-                autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Anton', sans-serif",
+                autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif",
                 prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1,
                 logoX: 2, logoY: 2, logoW: 28,
                 promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100,
@@ -604,7 +709,7 @@
             });
         }
 
-        // CORREÇÃO: Função blindada com try/catch e UUID seguro
+        // CORREÇÃO: Função blindada com try/catch, UUID seguro e controlador de orçamento de tamanho
         async function saveCurrentProject() {
             if (!currentUser) return showToast("Faça login para salvar.", "error");
             const name = els.projectName.value.trim(); if (!name) return showToast("Dê um nome para sua campanha.", "error");
@@ -613,8 +718,20 @@
                 let projectId = currentProjectId; 
                 if (currentProjectId && name !== loadedProjectName) projectId = generateUUID(); 
                 else if (!currentProjectId) projectId = generateUUID();
+
+                const rawPayload = {
+                    name,
+                    headerImg: state.headerImg,
+                    footerImg: state.footerImg,
+                    fullBgImg: state.fullBgImg,
+                    logoImg: state.logoImg,
+                    clubLogoImg: state.clubLogoImg,
+                    products: state.products,
+                    settings: state.settings
+                };
+                const safePayload = await ensurePayloadBudget(rawPayload);
                 
-                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'campaigns', projectId), { name, headerImg: state.headerImg, footerImg: state.footerImg, fullBgImg: state.fullBgImg, logoImg: state.logoImg, clubLogoImg: state.clubLogoImg, products: state.products, settings: state.settings, updatedAt: serverTimestamp() });
+                await setDoc(doc(db, 'artifacts', appId, 'users', currentUser.uid, 'campaigns', projectId), { ...safePayload, updatedAt: serverTimestamp() });
                 currentProjectId = projectId; loadedProjectName = name; showToast("Campanha salva com sucesso!", "success");
             } catch (error) { 
                 console.error("Erro ao salvar no Firebase:", error);
@@ -689,10 +806,10 @@
                 state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden');
                 
                 els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.excelUpload.value = ''; els.validityText.value = '';
-                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Anton', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR", textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 } };
+                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "PREÇO NORMAL R$", textPromoPor: "POR", textClubNormal: "CLIENTE", textClubPromo: "CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 } };
                 
                 switchTab('image'); els.promoType.value = 'normal'; updatePromoUI();
-                els.posterBgColor.value = "#ffffff"; els.autoHeaderBg.value = "#ef4444"; els.autoTextColor.value = "#fef08a"; els.autoFooterBg.value = "#dc2626"; els.autoThemeText.value = "OFERTA IMPERDÍVEL"; els.autoThemeSecondaryText.value = "APROVEITE NOSSAS PROMOÇÕES"; els.fontFamily.value = "'Anton', sans-serif"; els.prodColor.value = "#1f2937"; els.priceColor.value = "#ef4444"; els.priceRegularColor.value = "#9ca3af";
+                els.posterBgColor.value = "#ffffff"; els.autoHeaderBg.value = "#ef4444"; els.autoTextColor.value = "#fef08a"; els.autoFooterBg.value = "#dc2626"; els.autoThemeText.value = "OFERTA IMPERDÍVEL"; els.autoThemeSecondaryText.value = "APROVEITE NOSSAS PROMOÇÕES"; els.fontFamily.value = "'Inter', sans-serif"; els.prodColor.value = "#1f2937"; els.priceColor.value = "#ef4444"; els.priceRegularColor.value = "#9ca3af";
                 els.prodFontSizeScale.value = 100; els.priceFontSizeScale.value = 100; els.priceRegularFontSizeScale.value = 100; els.clubLogoGlobalScale.value = 100; els.autoTitleScale.value = 100; els.autoSubScale.value = 100;
                 els.prodFontSizeDisplay.textContent = "100%"; els.priceFontSizeDisplay.textContent = "100%"; els.priceRegularSizeDisplay.textContent = "100%"; els.clubLogoSizeDisplay.textContent = "100%"; els.autoTitleSizeDisplay.textContent = "100%"; els.autoSubSizeDisplay.textContent = "100%";
                 
@@ -755,25 +872,8 @@
             reader.onload = (event) => {
                 const img = new Image();
                 img.onload = () => {
-                    const canvas = document.createElement('canvas'); let width = img.width, height = img.height;
-                    let MAX_WIDTH = 2480;
-                    if (stateKey === 'logoImg' || stateKey === 'clubLogoImg') MAX_WIDTH = 1000;
-                    else if (stateKey === 'fullBgImg') MAX_WIDTH = 1600;
-                    if (width > MAX_WIDTH) { height = Math.round((height * MAX_WIDTH) / width); width = MAX_WIDTH; }
-                    canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d');
-                    if(stateKey !== 'logoImg' && stateKey !== 'clubLogoImg') { ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, width, height); }
-                    ctx.drawImage(img, 0, 0, width, height);
-                    if (stateKey === 'fullBgImg') {
-                        let quality = 0.78;
-                        let dataUrl = canvas.toDataURL('image/jpeg', quality);
-                        while (dataUrl.length > 550000 && quality > 0.35) {
-                            quality -= 0.1;
-                            dataUrl = canvas.toDataURL('image/jpeg', quality);
-                        }
-                        state[stateKey] = dataUrl;
-                    } else {
-                        state[stateKey] = canvas.toDataURL((stateKey === 'logoImg' || stateKey === 'clubLogoImg') ? 'image/png' : 'image/jpeg', 0.75);
-                    }
+                    const profile = IMAGE_PROFILES[stateKey] || { maxWidth: 1600, maxBytes: 250000, preserveAlpha: false };
+                    state[stateKey] = compressImageToBudget(img, profile);
                     if(stateKey === 'logoImg') els.clearLogoBtn.classList.remove('hidden');
                     if(stateKey === 'clubLogoImg') els.clearClubLogoBtn.classList.remove('hidden');
                     if(stateKey === 'headerImg') els.clearHeaderBtn.classList.remove('hidden');
@@ -967,7 +1067,7 @@
                         
                         if (currentTextTop.trim() !== '' || prod.priceRegular.trim() !== '') {
                             priceRegularHTML = `
-                                <div class="editable-element" data-index="${oIdx}" data-type="priceRegular" style="transform: translate(${prod.priceRegularTransform.x}px, ${prod.priceRegularTransform.y}px); font-size: ${prRegSize}rem; color: ${s.priceRegularColor}; text-align: center; width: 100%; font-weight: 900; line-height: 0.9; text-transform: uppercase; margin-bottom: 0px;">
+                                <div class="editable-element" data-index="${oIdx}" data-type="priceRegular" style="transform: translate(${prod.priceRegularTransform.x}px, ${prod.priceRegularTransform.y}px); font-size: ${prRegSize}rem; color: ${s.priceRegularColor}; text-align: center; width: 100%; font-weight: 900; line-height: 1.05; text-transform: uppercase; margin-bottom: 0px;">
                                     ${currentTextTop.trim() !== '' ? `<div class="sub-edit-label" title="Dê 2 cliques para editar o rótulo (ex: CLIENTE)" style="margin-bottom: 0px; cursor: text;">${currentTextTop}</div>` : ''}
                                     ${prod.priceRegular.trim() !== '' ? `<div class="sub-edit-price" title="Dê 2 cliques para editar o PREÇO ANTERIOR" style="cursor: text;">R$ ${prod.priceRegular}</div>` : ''}
                                     <div class="element-resize-handle no-print"></div>
@@ -980,7 +1080,7 @@
                             const logoW = 100 * (s.clubLogoGlobalScale / 100);
                             clubLogoEl = `<img src="${state.clubLogoImg}" style="width: ${logoW}%; height: auto; object-fit: contain;">`;
                         } else if (currentTextBottom.trim() !== '') { 
-                            clubLogoEl = `<div class="sub-edit-prefix" title="Dê 2 cliques para editar o rótulo (ex: CLUBE)" style="font-weight: 900; line-height: 0.9; text-transform: uppercase; cursor: text;">${currentTextBottom}</div>`; 
+                            clubLogoEl = `<div class="sub-edit-prefix" title="Dê 2 cliques para editar o rótulo (ex: CLUBE)" style="font-weight: 900; line-height: 1.05; text-transform: uppercase; cursor: text;">${currentTextBottom}</div>`; 
                         }
 
                         if (clubLogoEl !== '') {
@@ -996,7 +1096,7 @@
                     let customTextsHTML = '';
                     prod.customTexts.forEach((ct, ctIdx) => {
                         customTextsHTML += `
-                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${s.priceColor}; font-weight: 900; line-height: 0.9; text-transform: uppercase; white-space: nowrap; z-index: 55;">
+                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${s.priceColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
                             ${ct.text}
                             <div class="element-resize-handle no-print"></div>
                         </div>`;
@@ -1012,7 +1112,7 @@
                             
                             ${customTextsHTML}
 
-                            <div class="product-name editable-element" data-index="${oIdx}" data-type="name" title="Dê 2 cliques para editar o texto" style="transform: translate(${prod.nameTransform.x}px, ${prod.nameTransform.y}px); font-size: ${nameSize}rem; font-weight: 900; line-height: 0.9; text-transform: uppercase;">
+                            <div class="product-name editable-element" data-index="${oIdx}" data-type="name" title="Dê 2 cliques para editar o texto" style="transform: translate(${prod.nameTransform.x}px, ${prod.nameTransform.y}px); font-size: ${nameSize}rem; font-weight: 900; line-height: 1.05; text-transform: uppercase;">
                                 ${prod.name}
                                 <div class="element-resize-handle no-print"></div>
                             </div>
@@ -1032,7 +1132,7 @@
                             </div>
 
                             ${s.validityText && s.validityText.trim() !== '' ? `
-                            <div class="editable-element global-validity-el" data-type="globalValidity" data-layout="${pageLayout}" title="Dê 2 cliques para editar o texto" style="transform: translate(${s.validityTransform.x}px,${s.validityTransform.y}px); font-size: ${(pBase * 0.3) * s.validityTransform.scale}rem; color:${s.prodColor}; width: 100%; text-align: center; margin-top: 15px; font-weight: 900; line-height: 0.9; text-transform: uppercase;">
+                            <div class="editable-element global-validity-el" data-type="globalValidity" data-layout="${pageLayout}" title="Dê 2 cliques para editar o texto" style="transform: translate(${s.validityTransform.x}px,${s.validityTransform.y}px); font-size: ${(pBase * 0.3) * s.validityTransform.scale}rem; color:${s.prodColor}; width: 100%; text-align: center; margin-top: 15px; font-weight: 900; line-height: 1.05; text-transform: uppercase;">
                                 ${s.validityText}
                                 <div class="element-resize-handle no-print"></div>
                             </div>
@@ -1245,7 +1345,11 @@
             window.getSelection().removeAllRanges();
         });
 
-        window.addEventListener('DOMContentLoaded', () => { updatePromoUI(); renderPosters(); });
+        window.addEventListener('DOMContentLoaded', () => {
+            els.fontFamily.value = state.settings.fontFamily;
+            updatePromoUI();
+            renderPosters();
+        });
     </script>
 </body>
 </html>

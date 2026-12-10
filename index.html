@@ -128,14 +128,69 @@
             position: absolute; bottom: -6px; right: -6px; width: 16px; height: 16px; background-color: #10b981; border: 2px solid white; border-radius: 50%; cursor: se-resize; display: none; z-index: 50; box-shadow: 0 1px 3px rgba(0,0,0,0.3);
         }
 
+        .editable-element.is-selected {
+            border-color: #2563eb !important;
+            background-color: rgba(59, 130, 246, 0.08);
+            z-index: 80 !important;
+        }
+        .editable-element.is-selected .element-resize-handle { display: block; }
+
+        .custom-text-toolbar {
+            position: absolute;
+            bottom: calc(100% + 6px);
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            align-items: center;
+            gap: 6px;
+            background: #1f2937;
+            color: #ffffff;
+            padding: 4px 8px;
+            border-radius: 8px;
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+            z-index: 95;
+            font-family: 'Inter', sans-serif !important;
+            font-size: 11px !important;
+            font-weight: 700 !important;
+            line-height: 1 !important;
+            text-transform: none !important;
+            letter-spacing: normal !important;
+            white-space: nowrap;
+            cursor: default;
+        }
+        .editable-element.is-selected .custom-text-toolbar { display: flex; }
+
+        .custom-text-font-select {
+            background: #374151;
+            color: #ffffff;
+            border: 1px solid #4b5563;
+            border-radius: 5px;
+            padding: 3px 6px;
+            font-size: 11px !important;
+            font-family: 'Inter', sans-serif !important;
+            font-weight: 700;
+            outline: none;
+            cursor: pointer;
+            max-width: 145px;
+        }
+        .custom-text-font-select option, .custom-text-font-select optgroup {
+            background: #1f2937;
+            color: #ffffff;
+        }
+
         .custom-text-color-picker {
-            position: absolute; top: -10px; right: -10px; width: 20px; height: 20px; padding: 0; border: 2px solid white; border-radius: 50%; cursor: pointer; display: none; z-index: 60; box-shadow: 0 1px 3px rgba(0,0,0,0.4); overflow: hidden; background: transparent;
+            width: 22px; height: 22px; padding: 0; border: 2px solid #ffffff; border-radius: 50%; cursor: pointer; overflow: hidden; background: transparent; flex-shrink: 0;
         }
         .custom-text-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
         .custom-text-color-picker::-webkit-color-swatch { border: none; border-radius: 50%; }
-        .editable-element:hover .custom-text-color-picker,
-        .editable-element:active .custom-text-color-picker,
-        .custom-text-color-picker:focus { display: block; }
+
+        .custom-text-delete-btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 22px; height: 22px; border-radius: 5px;
+            background: #dc2626; color: #ffffff; border: none; cursor: pointer; flex-shrink: 0;
+            transition: background-color 0.15s;
+        }
+        .custom-text-delete-btn:hover { background: #b91c1c; }
 
         .add-text-btn {
             position: absolute; top: 10px; right: 10px; background-color: #3b82f6; color: white; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 900; cursor: pointer; z-index: 60; display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.2); border: 1px solid #1d4ed8; text-transform: uppercase;
@@ -150,9 +205,12 @@
             .logo-container { border: none !important; }
             .resize-handle { display: none !important; }
             .editable-element { border: none !important; }
+            .editable-element.is-selected { border: none !important; background: none !important; }
             .element-resize-handle { display: none !important; }
+            .custom-text-toolbar { display: none !important; }
             .custom-text-color-picker { display: none !important; }
             .add-text-btn { display: none !important; }
+            #textEditorModal { display: none !important; }
 
             /* SOLUÇÃO DE IMPRESSÃO: Liberando a rolagem da tela */
             body, html {
@@ -494,6 +552,65 @@
         <div id="previewContainer" class="preview-container pb-20"></div>
     </main>
 
+    <!-- Modal Centralizado para Inserção e Edição de Textos -->
+    <div id="textEditorModal" class="no-print fixed inset-0 md:left-[420px] z-[90] hidden items-center justify-center bg-black/45 backdrop-blur-[2px] p-4">
+        <div id="textEditorCard" class="bg-white w-full max-w-md rounded-xl shadow-2xl border border-gray-200 overflow-hidden">
+            <div class="px-5 py-3.5 bg-blue-700 text-white flex items-center justify-between gap-3">
+                <div>
+                    <h3 id="modalTitle" class="text-base font-black leading-tight">Editar Texto</h3>
+                    <span id="modalScopeBadge" class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-800 text-blue-100"></span>
+                </div>
+                <button type="button" id="modalCloseBtn" class="text-blue-100 hover:text-white text-lg font-bold leading-none px-2 py-1 rounded hover:bg-blue-800 transition" title="Fechar (Esc)">✕</button>
+            </div>
+            <form id="textEditorForm" class="p-5 space-y-4">
+                <div>
+                    <label id="modalInputLabel" for="modalTextInput" class="block text-xs font-bold text-gray-700 mb-1.5">Texto</label>
+                    <input type="text" id="modalTextInput" autocomplete="off" class="w-full p-3 text-base font-bold border-2 border-gray-300 rounded-lg bg-gray-50 focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition">
+                    <p id="modalHelperText" class="text-[10px] text-gray-500 mt-1.5">Pressione <b>Enter</b> para confirmar ou <b>Esc</b> para cancelar.</p>
+                </div>
+
+                <div id="modalCustomControls" class="hidden grid grid-cols-3 gap-3 bg-gray-50 p-3 rounded-lg border border-gray-200">
+                    <div class="col-span-2">
+                        <label for="modalCustomFont" class="block text-[10px] font-bold text-gray-700 mb-1">Fonte do Texto</label>
+                        <select id="modalCustomFont" class="w-full px-2.5 py-2 text-xs border border-gray-300 rounded-md bg-white font-bold text-gray-800 outline-none focus:border-blue-500 cursor-pointer">
+                            <optgroup label="Mais Usadas (Varejo)">
+                                <option value="'Anton', sans-serif">Anton (Impacto Máximo)</option>
+                                <option value="'Bebas Neue', sans-serif">Bebas Neue (Alta e Condensada)</option>
+                                <option value="'Fira Sans Extra Condensed', sans-serif">Fira Sans (Super Condensada)</option>
+                                <option value="'Impact', sans-serif">Impact (Padrão e Forte)</option>
+                            </optgroup>
+                            <optgroup label="Estilo Pincel / Promocional">
+                                <option value="'Permanent Marker', cursive">Permanent Marker (Pincel Forte)</option>
+                                <option value="'Chewy', system-ui">Chewy (Arredondada / Fofa)</option>
+                                <option value="'Caveat', cursive">Caveat (Manuscrita / Dinâmica)</option>
+                            </optgroup>
+                            <optgroup label="Padrões e Clássicas">
+                                <option value="'Inter', sans-serif" selected>Inter (Limpa e Moderna)</option>
+                                <option value="'Oswald', sans-serif">Oswald (Clássica Varejo)</option>
+                                <option value="'Roboto', sans-serif">Roboto (Padrão)</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="modalCustomColor" class="block text-[10px] font-bold text-gray-700 mb-1">Cor</label>
+                        <input type="color" id="modalCustomColor" value="#ef4444" class="h-[34px] w-full rounded border border-gray-300 cursor-pointer bg-white">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-gray-100">
+                    <button type="button" id="modalDeleteBtn" class="hidden inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-600 hover:text-white border border-red-200 rounded-lg transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        Excluir
+                    </button>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" id="modalCancelBtn" class="px-4 py-2 text-xs font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">Cancelar</button>
+                        <button type="submit" id="modalConfirmBtn" class="px-5 py-2 text-xs font-black text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow transition">Confirmar</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -537,6 +654,7 @@
                         if (!legacyCtIdMap.has(ctKey)) legacyCtIdMap.set(ctKey, generateUUID());
                         ct.id = legacyCtIdMap.get(ctKey);
                     }
+                    if (!ct.fontFamily) ct.fontFamily = "'Inter', sans-serif";
                 });
             });
         }
@@ -740,7 +858,14 @@
             promoType: document.getElementById('promoType'), promoSettings: document.getElementById('promoSettings'), textPromoDe: document.getElementById('textPromoDe'), textPromoPor: document.getElementById('textPromoPor'), priceRegularColor: document.getElementById('priceRegularColor'), priceRegularFontSizeScale: document.getElementById('priceRegularFontSizeScale'), priceRegularSizeDisplay: document.getElementById('priceRegularSizeDisplay'),
             textPromo1: document.getElementById('textPromo1'), textPromo2: document.getElementById('textPromo2'), clubLogoControl: document.getElementById('clubLogoControl'),
             textClubNormal: document.getElementById('textClubNormal'), textClubPromo: document.getElementById('textClubPromo'), clubTextControl: document.getElementById('clubTextControl'), dePorTextControl: document.getElementById('dePorTextControl'),
-            validityText: document.getElementById('validityText'), syncFamilyToggle: document.getElementById('syncFamilyToggle')
+            validityText: document.getElementById('validityText'), syncFamilyToggle: document.getElementById('syncFamilyToggle'),
+            textEditorModal: document.getElementById('textEditorModal'), textEditorForm: document.getElementById('textEditorForm'),
+            modalTitle: document.getElementById('modalTitle'), modalScopeBadge: document.getElementById('modalScopeBadge'),
+            modalInputLabel: document.getElementById('modalInputLabel'), modalTextInput: document.getElementById('modalTextInput'),
+            modalHelperText: document.getElementById('modalHelperText'), modalCustomControls: document.getElementById('modalCustomControls'),
+            modalCustomFont: document.getElementById('modalCustomFont'), modalCustomColor: document.getElementById('modalCustomColor'),
+            modalDeleteBtn: document.getElementById('modalDeleteBtn'), modalCancelBtn: document.getElementById('modalCancelBtn'),
+            modalCloseBtn: document.getElementById('modalCloseBtn'), modalConfirmBtn: document.getElementById('modalConfirmBtn')
         };
 
         function showToast(message, type = 'info') {
@@ -863,6 +988,7 @@
             if (state.settings.syncFamilyEdits === undefined) state.settings.syncFamilyEdits = true;
             els.syncFamilyToggle.checked = state.settings.syncFamilyEdits;
 
+            clearSelectedCustomText();
             ensureFamilyIntegrity();
             switchTab(state.settings.themeMode);
             
@@ -897,6 +1023,7 @@
                 els.newProjectBtn.dataset.confirm = 'false'; els.newProjectBtn.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg> CRIAR NOVO PROJETO (Limpar Tudo)`; els.newProjectBtn.classList.remove('bg-red-600', 'text-white', 'hover:bg-red-700'); clearTimeout(newProjectConfirmTimeout);
                 
                 currentProjectId = null; loadedProjectName = ""; els.projectName.value = '';
+                clearSelectedCustomText();
                 state.products = [];
                 state.logoImg = null; els.logoUpload.value = ''; els.clearLogoBtn.classList.add('hidden');
                 state.clubLogoImg = null; els.clubLogoUpload.value = ''; els.clearClubLogoBtn.classList.add('hidden');
@@ -925,7 +1052,7 @@
             if(state.products.length === 0) return;
             if (els.clearProductsBtn.dataset.confirm === 'true') {
                 els.clearProductsBtn.dataset.confirm = 'false'; els.clearProductsBtn.textContent = 'Limpar Produtos'; els.clearProductsBtn.classList.remove('bg-red-600', 'text-white'); els.clearProductsBtn.classList.add('bg-red-50', 'text-red-600'); clearTimeout(clearProductsConfirmTimeout);
-                state.products = []; renderPosters(); showToast("Lista limpa!", "success");
+                clearSelectedCustomText(); state.products = []; renderPosters(); showToast("Lista limpa!", "success");
             } else {
                 els.clearProductsBtn.dataset.confirm = 'true'; els.clearProductsBtn.textContent = 'TEM CERTEZA?'; els.clearProductsBtn.classList.remove('bg-red-50', 'text-red-600'); els.clearProductsBtn.classList.add('bg-red-600', 'text-white');
                 clearProductsConfirmTimeout = setTimeout(() => { els.clearProductsBtn.dataset.confirm = 'false'; els.clearProductsBtn.textContent = 'Limpar Produtos'; els.clearProductsBtn.classList.remove('bg-red-600', 'text-white'); els.clearProductsBtn.classList.add('bg-red-50', 'text-red-600'); }, 3000);
@@ -1067,26 +1194,200 @@
             }; reader.readAsArrayBuffer(file);
         }
 
-        window.addCustomText = function(index) {
-            const scopeMsg = isFamilySyncActiveFor(index)
-                ? "NOVO TEXTO LIVRE (APLICADO A TODAS AS CÓPIAS DESTE PRODUTO):\nDigite o que deseja escrever:"
-                : "NOVO TEXTO LIVRE:\nDigite o que deseja escrever nesta placa:";
-            const text = prompt(scopeMsg);
-            if (text && text.trim() !== '') {
-                const newCtId = generateUUID();
-                const formattedText = text.toUpperCase();
-                const targets = getTargetIndices(index, false);
-                targets.forEach((tIdx) => {
-                    if (!state.products[tIdx].customTexts) state.products[tIdx].customTexts = [];
-                    state.products[tIdx].customTexts.push({
-                        id: newCtId,
-                        text: formattedText,
-                        color: state.settings.priceColor,
-                        transform: { x: 0, y: 0, scale: 1 }
-                    });
-                });
-                renderPosters();
+        const DEFAULT_CUSTOM_FONT = "'Inter', sans-serif";
+        const SYSTEM_FONT_GROUPS = [
+            {
+                label: "Mais Usadas (Varejo)",
+                options: [
+                    { value: "'Anton', sans-serif", label: "Anton" },
+                    { value: "'Bebas Neue', sans-serif", label: "Bebas Neue" },
+                    { value: "'Fira Sans Extra Condensed', sans-serif", label: "Fira Sans" },
+                    { value: "'Impact', sans-serif", label: "Impact" }
+                ]
+            },
+            {
+                label: "Estilo Pincel / Promocional",
+                options: [
+                    { value: "'Permanent Marker', cursive", label: "Permanent Marker" },
+                    { value: "'Chewy', system-ui", label: "Chewy" },
+                    { value: "'Caveat', cursive", label: "Caveat" }
+                ]
+            },
+            {
+                label: "Padrões e Clássicas",
+                options: [
+                    { value: "'Inter', sans-serif", label: "Inter" },
+                    { value: "'Oswald', sans-serif", label: "Oswald" },
+                    { value: "'Roboto', sans-serif", label: "Roboto" }
+                ]
             }
+        ];
+
+        function buildInlineFontOptionsHTML(selectedFont) {
+            const current = (selectedFont || DEFAULT_CUSTOM_FONT).replace(/"/g, "'");
+            return SYSTEM_FONT_GROUPS.map(group => {
+                const opts = group.options.map(opt =>
+                    `<option value="${opt.value}" ${opt.value === current ? 'selected' : ''}>${opt.label}</option>`
+                ).join('');
+                return `<optgroup label="${group.label}">${opts}</optgroup>`;
+            }).join('');
+        }
+
+        let selectedCustomText = null; // { index, ctIdx, ctId }
+
+        function clearSelectedCustomText() {
+            selectedCustomText = null;
+            document.querySelectorAll('.editable-element.is-selected').forEach(el => el.classList.remove('is-selected'));
+        }
+
+        function setSelectedCustomText(domEl, index, ctIdx, ctId) {
+            document.querySelectorAll('.editable-element.is-selected').forEach(el => {
+                if (el !== domEl) el.classList.remove('is-selected');
+            });
+            selectedCustomText = { index, ctIdx, ctId };
+            if (domEl) domEl.classList.add('is-selected');
+        }
+
+        function deleteCustomText(index, ctId, fallbackCtIdx) {
+            const targets = getTargetIndices(index, false);
+            let removedCount = 0;
+            targets.forEach((tIdx) => {
+                const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === index ? fallbackCtIdx : undefined);
+                if (entry) {
+                    state.products[tIdx].customTexts.splice(entry.idx, 1);
+                    removedCount++;
+                }
+            });
+            clearSelectedCustomText();
+            renderPosters();
+            if (removedCount > 0) {
+                showToast(removedCount > 1 ? `Texto excluído de ${removedCount} cartazes.` : "Texto livre excluído.", "info");
+            }
+        }
+
+        // Controlador do Modal Centralizado de Texto
+        let activeModalSession = null;
+
+        function closeTextEditorModal() {
+            els.textEditorModal.classList.add('hidden');
+            els.textEditorModal.classList.remove('flex');
+            activeModalSession = null;
+        }
+
+        function openTextEditorModal({
+            title,
+            scopeLabel,
+            inputLabel,
+            placeholder = "",
+            initialValue = "",
+            uppercase = true,
+            confirmLabel = "Salvar",
+            showCustomControls = false,
+            initialFont = DEFAULT_CUSTOM_FONT,
+            initialColor = state.settings.priceColor,
+            allowDelete = false,
+            onConfirm,
+            onDelete
+        }) {
+            activeModalSession = { onConfirm, onDelete, showCustomControls };
+            els.modalTitle.textContent = title;
+            els.modalScopeBadge.textContent = scopeLabel || "";
+            els.modalScopeBadge.classList.toggle('hidden', !scopeLabel);
+            els.modalInputLabel.textContent = inputLabel || "Texto";
+            els.modalTextInput.placeholder = placeholder;
+            els.modalTextInput.value = initialValue || "";
+            els.modalTextInput.classList.toggle('uppercase', uppercase);
+            els.modalConfirmBtn.textContent = confirmLabel;
+
+            if (showCustomControls) {
+                const safeFont = (initialFont || DEFAULT_CUSTOM_FONT).replace(/"/g, "'");
+                els.modalCustomControls.classList.remove('hidden');
+                els.modalCustomFont.value = safeFont;
+                els.modalCustomColor.value = initialColor || state.settings.priceColor;
+                els.modalTextInput.style.fontFamily = safeFont;
+                els.modalHelperText.innerHTML = allowDelete
+                    ? 'Pressione <b>Enter</b> para salvar, <b>Esc</b> para cancelar ou clique em <b>Excluir</b>.'
+                    : 'Escolha a fonte e a cor desejadas. Pressione <b>Enter</b> para inserir.';
+            } else {
+                els.modalCustomControls.classList.add('hidden');
+                els.modalTextInput.style.fontFamily = "'Inter', sans-serif";
+                els.modalHelperText.innerHTML = 'Pressione <b>Enter</b> para confirmar ou <b>Esc</b> para cancelar.';
+            }
+
+            els.modalDeleteBtn.classList.toggle('hidden', !allowDelete);
+
+            els.textEditorModal.classList.remove('hidden');
+            els.textEditorModal.classList.add('flex');
+
+            requestAnimationFrame(() => {
+                els.modalTextInput.focus();
+                els.modalTextInput.select();
+            });
+        }
+
+        els.modalCustomFont.addEventListener('change', (e) => {
+            els.modalTextInput.style.fontFamily = e.target.value;
+        });
+
+        els.textEditorForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!activeModalSession) return;
+            const session = activeModalSession;
+            const val = els.modalTextInput.value;
+            const font = els.modalCustomFont.value || DEFAULT_CUSTOM_FONT;
+            const color = els.modalCustomColor.value || state.settings.priceColor;
+            closeTextEditorModal();
+            if (session.onConfirm) session.onConfirm(val, { font, color });
+        });
+
+        els.modalDeleteBtn.addEventListener('click', () => {
+            if (!activeModalSession) return;
+            const session = activeModalSession;
+            closeTextEditorModal();
+            if (session.onDelete) session.onDelete();
+        });
+
+        els.modalCancelBtn.addEventListener('click', closeTextEditorModal);
+        els.modalCloseBtn.addEventListener('click', closeTextEditorModal);
+        els.textEditorModal.addEventListener('mousedown', (e) => {
+            if (e.target === els.textEditorModal) closeTextEditorModal();
+        });
+
+        window.addCustomText = function(index) {
+            const syncActive = isFamilySyncActiveFor(index);
+            openTextEditorModal({
+                title: "Inserir Texto Livre",
+                scopeLabel: syncActive ? "Sincronizado em todas as cópias do produto" : "Apenas este cartaz",
+                inputLabel: "O que deseja escrever no cartaz?",
+                placeholder: "Ex: LIMITE 3 UNIDADES POR CLIENTE",
+                initialValue: "",
+                uppercase: true,
+                confirmLabel: "Inserir",
+                showCustomControls: true,
+                initialFont: DEFAULT_CUSTOM_FONT,
+                initialColor: state.settings.priceColor,
+                allowDelete: false,
+                onConfirm: (text, { font, color }) => {
+                    if (text && text.trim() !== '') {
+                        const newCtId = generateUUID();
+                        const formattedText = text.toUpperCase();
+                        const targets = getTargetIndices(index, false);
+                        targets.forEach((tIdx) => {
+                            if (!state.products[tIdx].customTexts) state.products[tIdx].customTexts = [];
+                            state.products[tIdx].customTexts.push({
+                                id: newCtId,
+                                text: formattedText,
+                                color: color || state.settings.priceColor,
+                                fontFamily: font || DEFAULT_CUSTOM_FONT,
+                                transform: { x: 0, y: 0, scale: 1 }
+                            });
+                        });
+                        const newIdx = state.products[index].customTexts.length - 1;
+                        selectedCustomText = { index, ctIdx: newIdx, ctId: newCtId };
+                        renderPosters();
+                    }
+                }
+            });
         };
 
         function renderPosters() {
@@ -1210,10 +1511,23 @@
                     prod.customTexts.forEach((ct, ctIdx) => {
                         if (!ct.id) ct.id = generateUUID();
                         const ctColor = ct.color || s.priceColor;
+                        const ctFont = (ct.fontFamily || DEFAULT_CUSTOM_FONT).replace(/"/g, "'");
+                        const isSelected = selectedCustomText && selectedCustomText.index === oIdx && (
+                            (selectedCustomText.ctId && selectedCustomText.ctId === ct.id) ||
+                            (!selectedCustomText.ctId && selectedCustomText.ctIdx === ctIdx)
+                        );
                         customTextsHTML += `
-                        <div class="editable-element" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" data-ctid="${ct.id}" title="Dê 2 cliques para editar ou apagar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; color: ${ctColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
-                            ${ct.text}
-                            <input type="color" class="custom-text-color-picker no-print" value="${ctColor}" title="Alterar cor deste texto">
+                        <div class="editable-element ${isSelected ? 'is-selected' : ''}" data-index="${oIdx}" data-type="customText" data-ctidx="${ctIdx}" data-ctid="${ct.id}" title="Clique para selecionar (fonte, cor ou tecla Delete) • 2 cliques para editar" style="position: absolute; top: 10%; left: 10%; transform: translate(${ct.transform.x}px, ${ct.transform.y}px); font-size: ${(pBase * 0.3) * ct.transform.scale}rem; font-family: ${ctFont}; color: ${ctColor}; font-weight: 900; line-height: 1.05; text-transform: uppercase; white-space: nowrap; z-index: 55;">
+                            <div class="custom-text-toolbar no-print">
+                                <select class="custom-text-font-select" title="Alterar fonte deste texto">
+                                    ${buildInlineFontOptionsHTML(ctFont)}
+                                </select>
+                                <input type="color" class="custom-text-color-picker" value="${ctColor}" title="Alterar cor deste texto">
+                                <button type="button" class="custom-text-delete-btn" title="Excluir texto (ou tecla Delete)">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                </button>
+                            </div>
+                            <span class="custom-text-content">${ct.text}</span>
                             <div class="element-resize-handle no-print"></div>
                         </div>`;
                     });
@@ -1282,7 +1596,9 @@
         let activeElIndex = -1, activeElType = null, activeDomElement = null, startElX, startElY, startElScale, activeCtIndex = -1, activeCtId = null;
 
         document.addEventListener('mousedown', (e) => {
-            if (e.target.closest('.custom-text-color-picker')) return;
+            if (e.target.closest('#textEditorModal')) return;
+            if (e.target.closest('.custom-text-toolbar')) return;
+
             const elResizeHandle = e.target.closest('.element-resize-handle'); const editableEl = e.target.closest('.editable-element');
             if (elResizeHandle) { 
                 isResizingElement = true; hasScaledElement = false; activeDomElement = editableEl; 
@@ -1290,12 +1606,15 @@
                 activeElIndex = parseInt(editableEl.dataset.index);
                 startMouseX = e.clientX; 
                 if (activeElType === 'globalValidity') {
+                    clearSelectedCustomText();
                     startElScale = state.settings.validityTransform.scale;
                 } else if (activeElType === 'customText') {
                     activeCtIndex = parseInt(editableEl.dataset.ctidx);
                     activeCtId = editableEl.dataset.ctid || null;
+                    setSelectedCustomText(editableEl, activeElIndex, activeCtIndex, activeCtId);
                     startElScale = state.products[activeElIndex].customTexts[activeCtIndex].transform.scale;
                 } else {
+                    clearSelectedCustomText();
                     startElScale = state.products[activeElIndex][activeElType + 'Transform'].scale; 
                 }
                 e.preventDefault(); e.stopPropagation(); return; 
@@ -1306,22 +1625,97 @@
                 activeElIndex = parseInt(editableEl.dataset.index); 
                 startMouseX = e.clientX; startMouseY = e.clientY; 
                 if (activeElType === 'globalValidity') {
+                    clearSelectedCustomText();
                     startElX = state.settings.validityTransform.x;
                     startElY = state.settings.validityTransform.y;
                 } else if (activeElType === 'customText') {
                     activeCtIndex = parseInt(editableEl.dataset.ctidx);
                     activeCtId = editableEl.dataset.ctid || null;
+                    setSelectedCustomText(editableEl, activeElIndex, activeCtIndex, activeCtId);
                     startElX = state.products[activeElIndex].customTexts[activeCtIndex].transform.x;
                     startElY = state.products[activeElIndex].customTexts[activeCtIndex].transform.y;
                 } else {
+                    clearSelectedCustomText();
                     startElX = state.products[activeElIndex][activeElType + 'Transform'].x; 
                     startElY = state.products[activeElIndex][activeElType + 'Transform'].y; 
                 }
                 e.preventDefault(); return; 
             }
+
+            if (selectedCustomText) clearSelectedCustomText();
+
             if (!state.logoImg) return;
             if (e.target.classList.contains('resize-handle')) { isResizingLogo = true; activePoster = e.target.closest('.poster'); startMouseX = e.clientX; startLogoW = state.settings.logoW; e.preventDefault(); } 
             else if (e.target.closest('.logo-container')) { isDraggingLogo = true; activePoster = e.target.closest('.poster'); startMouseX = e.clientX; startMouseY = e.clientY; startLogoX = state.settings.logoX; startLogoY = state.settings.logoY; e.preventDefault(); }
+        });
+
+        // Troca de fonte em tempo real na barra flutuante do texto livre
+        document.addEventListener('change', (e) => {
+            if (e.target.classList.contains('custom-text-font-select')) {
+                const editableEl = e.target.closest('.editable-element');
+                if (!editableEl) return;
+                const idx = parseInt(editableEl.dataset.index);
+                const ctIdx = parseInt(editableEl.dataset.ctidx);
+                const ctId = editableEl.dataset.ctid || null;
+                const newFont = e.target.value || DEFAULT_CUSTOM_FONT;
+
+                const targets = getTargetIndices(idx, false);
+                targets.forEach((tIdx) => {
+                    const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === idx ? ctIdx : undefined);
+                    if (entry) {
+                        entry.ct.fontFamily = newFont;
+                        const selector = ctId
+                            ? `.editable-element[data-index="${tIdx}"][data-type="customText"][data-ctid="${ctId}"]`
+                            : `.editable-element[data-index="${tIdx}"][data-type="customText"][data-ctidx="${entry.idx}"]`;
+                        const domEl = document.querySelector(selector);
+                        if (domEl) {
+                            domEl.style.fontFamily = newFont;
+                            const sel = domEl.querySelector('.custom-text-font-select');
+                            if (sel && sel !== e.target) sel.value = newFont;
+                        }
+                    }
+                });
+            }
+        });
+
+        // Botão de exclusão rápida na barra flutuante do texto livre
+        document.addEventListener('click', (e) => {
+            const delBtn = e.target.closest('.custom-text-delete-btn');
+            if (!delBtn) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const editableEl = delBtn.closest('.editable-element');
+            if (!editableEl) return;
+            const idx = parseInt(editableEl.dataset.index);
+            const ctIdx = parseInt(editableEl.dataset.ctidx);
+            const ctId = editableEl.dataset.ctid || null;
+            deleteCustomText(idx, ctId, ctIdx);
+        });
+
+        // Atalhos de teclado: Esc (fecha modal) e Delete (exclui texto livre selecionado em toda a família)
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && activeModalSession) {
+                e.preventDefault();
+                closeTextEditorModal();
+                return;
+            }
+            if (e.key === 'Delete') {
+                if (activeModalSession) return;
+                const activeEl = document.activeElement;
+                const activeTag = activeEl ? activeEl.tagName : '';
+                const isToolbarControl = activeEl && activeEl.closest && activeEl.closest('.custom-text-toolbar');
+                const isTypingField = !isToolbarControl && (
+                    activeTag === 'TEXTAREA' ||
+                    activeTag === 'SELECT' ||
+                    (activeTag === 'INPUT' && !['button', 'submit', 'reset', 'checkbox', 'radio', 'color', 'range'].includes(activeEl.type)) ||
+                    (activeEl && activeEl.isContentEditable)
+                );
+                if (isTypingField) return;
+                if (selectedCustomText && state.products[selectedCustomText.index]) {
+                    e.preventDefault();
+                    deleteCustomText(selectedCustomText.index, selectedCustomText.ctId, selectedCustomText.ctIdx);
+                }
+            }
         });
 
         document.addEventListener('input', (e) => {
@@ -1532,7 +1926,7 @@
         els.printBtn.addEventListener('click', () => { if(state.products.length === 0) return showToast("Adicione produtos antes de imprimir!", "error"); window.print(); });
 
         document.addEventListener('dblclick', (e) => {
-            if (e.target.closest('.custom-text-color-picker')) return;
+            if (e.target.closest('.custom-text-toolbar') || e.target.closest('#textEditorModal')) return;
             const editableEl = e.target.closest('.editable-element');
             if (!editableEl) return;
             
@@ -1540,82 +1934,154 @@
             const index = parseInt(editableEl.dataset.index);
             const s = state.settings;
             const syncActive = type !== 'globalValidity' && isFamilySyncActiveFor(index);
-            const scopeHeader = syncActive ? "EDIÇÃO NA FAMÍLIA (todas as cópias deste produto):" : "EDIÇÃO INDEPENDENTE (apenas este cartaz):";
+            const scopeLabel = syncActive ? "Sincronizado em todas as cópias do produto" : "Apenas este cartaz";
             const targets = type !== 'globalValidity' ? getTargetIndices(index, false) : [];
             
             if (type === 'name') {
-                const newText = prompt(`${scopeHeader}\nDigite o novo NOME do produto:`, state.products[index].name);
-                if (newText !== null && newText.trim() !== "") {
-                    const upper = newText.toUpperCase();
-                    targets.forEach((tIdx) => { state.products[tIdx].name = upper; });
-                    renderPosters();
-                }
+                openTextEditorModal({
+                    title: "Editar Nome do Produto",
+                    scopeLabel,
+                    inputLabel: "Nome do produto",
+                    initialValue: state.products[index].name,
+                    uppercase: true,
+                    confirmLabel: "Salvar",
+                    onConfirm: (newText) => {
+                        if (newText !== null && newText.trim() !== "") {
+                            const upper = newText.toUpperCase();
+                            targets.forEach((tIdx) => { state.products[tIdx].name = upper; });
+                            renderPosters();
+                        }
+                    }
+                });
             } 
             else if (type === 'priceRegular') {
                 const rect = editableEl.getBoundingClientRect();
                 const clickY = e.clientY - rect.top;
                 if (clickY < (rect.height / 2)) {
                     const currentLabel = state.products[index].customTextTop !== undefined ? state.products[index].customTextTop : (s.promoType === 'club' ? s.textClubNormal : s.textPromoDe);
-                    const newLabel = prompt(`${scopeHeader}\nDigite o rótulo superior (ex: CLIENTE):`, currentLabel);
-                    if (newLabel !== null) {
-                        const upper = newLabel.toUpperCase();
-                        targets.forEach((tIdx) => { state.products[tIdx].customTextTop = upper; });
-                        renderPosters();
-                    }
+                    openTextEditorModal({
+                        title: "Editar Rótulo Superior",
+                        scopeLabel,
+                        inputLabel: "Rótulo superior (ex: CLIENTE)",
+                        initialValue: currentLabel,
+                        uppercase: true,
+                        confirmLabel: "Salvar",
+                        onConfirm: (newLabel) => {
+                            if (newLabel !== null) {
+                                const upper = newLabel.toUpperCase();
+                                targets.forEach((tIdx) => { state.products[tIdx].customTextTop = upper; });
+                                renderPosters();
+                            }
+                        }
+                    });
                 } else {
-                    const newText = prompt(`${scopeHeader}\nDigite o PREÇO ANTERIOR (ex: 15,90):`, state.products[index].priceRegular);
-                    if (newText !== null) {
-                        const formatted = formatPrice(newText);
-                        targets.forEach((tIdx) => { state.products[tIdx].priceRegular = formatted; });
-                        renderPosters();
-                    } 
+                    openTextEditorModal({
+                        title: "Editar Preço Anterior",
+                        scopeLabel,
+                        inputLabel: "Preço anterior (ex: 15,90)",
+                        initialValue: state.products[index].priceRegular,
+                        uppercase: false,
+                        confirmLabel: "Salvar",
+                        onConfirm: (newText) => {
+                            if (newText !== null) {
+                                const formatted = formatPrice(newText);
+                                targets.forEach((tIdx) => { state.products[tIdx].priceRegular = formatted; });
+                                renderPosters();
+                            }
+                        }
+                    });
                 }
             }
             else if (type === 'prefix') {
                 const currentLabelBottom = state.products[index].customTextBottom !== undefined ? state.products[index].customTextBottom : (s.promoType === 'club' ? s.textClubPromo : s.textPromoPor);
-                const newLabelBottom = prompt(`${scopeHeader}\nDigite o rótulo inferior (ex: CLUBE):`, currentLabelBottom);
-                if (newLabelBottom !== null) {
-                    const upper = newLabelBottom.toUpperCase();
-                    targets.forEach((tIdx) => { state.products[tIdx].customTextBottom = upper; });
-                    renderPosters();
-                }
+                openTextEditorModal({
+                    title: "Editar Rótulo Inferior",
+                    scopeLabel,
+                    inputLabel: "Rótulo inferior (ex: CLUBE)",
+                    initialValue: currentLabelBottom,
+                    uppercase: true,
+                    confirmLabel: "Salvar",
+                    onConfirm: (newLabelBottom) => {
+                        if (newLabelBottom !== null) {
+                            const upper = newLabelBottom.toUpperCase();
+                            targets.forEach((tIdx) => { state.products[tIdx].customTextBottom = upper; });
+                            renderPosters();
+                        }
+                    }
+                });
             }
             else if (type === 'price') {
-                const newText = prompt(`${scopeHeader}\nDigite o novo PREÇO PRINCIPAL (ex: 10,99):`, state.products[index].price);
-                if (newText !== null && newText.trim() !== "") {
-                    const formatted = formatPrice(newText);
-                    targets.forEach((tIdx) => { state.products[tIdx].price = formatted; });
-                    renderPosters();
-                }
+                openTextEditorModal({
+                    title: "Editar Preço Principal",
+                    scopeLabel,
+                    inputLabel: "Preço principal (ex: 10,99)",
+                    initialValue: state.products[index].price,
+                    uppercase: false,
+                    confirmLabel: "Salvar",
+                    onConfirm: (newText) => {
+                        if (newText !== null && newText.trim() !== "") {
+                            const formatted = formatPrice(newText);
+                            targets.forEach((tIdx) => { state.products[tIdx].price = formatted; });
+                            renderPosters();
+                        }
+                    }
+                });
             }
             else if (type === 'globalValidity') {
-                const newText = prompt("EDIÇÃO GLOBAL:\nDigite a nova DATA DE VALIDADE (altera todos):", state.settings.validityText);
-                if (newText !== null) { 
-                    state.settings.validityText = newText.toUpperCase(); 
-                    els.validityText.value = state.settings.validityText;
-                    renderPosters(); 
-                }
+                openTextEditorModal({
+                    title: "Editar Data de Validade",
+                    scopeLabel: "Global — altera todos os cartazes",
+                    inputLabel: "Texto de validade",
+                    initialValue: state.settings.validityText,
+                    uppercase: true,
+                    confirmLabel: "Salvar",
+                    onConfirm: (newText) => {
+                        if (newText !== null) {
+                            state.settings.validityText = newText.toUpperCase();
+                            els.validityText.value = state.settings.validityText;
+                            renderPosters();
+                        }
+                    }
+                });
             }
             else if (type === 'customText') {
                 const ctIdx = parseInt(editableEl.dataset.ctidx);
                 const ctId = editableEl.dataset.ctid || null;
-                const currentText = state.products[index].customTexts[ctIdx].text;
-                const newText = prompt(`${scopeHeader}\nDigite o novo texto livre. Para apagar, deixe vazio e dê OK:`, currentText);
-                if (newText !== null) {
-                    if (newText.trim() === "") {
-                        targets.forEach((tIdx) => {
-                            const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === index ? ctIdx : undefined);
-                            if (entry) state.products[tIdx].customTexts.splice(entry.idx, 1);
-                        });
-                    } else {
-                        const upper = newText.toUpperCase();
-                        targets.forEach((tIdx) => {
-                            const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === index ? ctIdx : undefined);
-                            if (entry) entry.ct.text = upper;
-                        });
+                const currentCt = state.products[index].customTexts[ctIdx];
+                openTextEditorModal({
+                    title: "Editar Texto Livre",
+                    scopeLabel,
+                    inputLabel: "Texto livre",
+                    initialValue: currentCt.text,
+                    uppercase: true,
+                    confirmLabel: "Salvar",
+                    showCustomControls: true,
+                    initialFont: currentCt.fontFamily || DEFAULT_CUSTOM_FONT,
+                    initialColor: currentCt.color || s.priceColor,
+                    allowDelete: true,
+                    onConfirm: (newText, { font, color }) => {
+                        if (newText !== null) {
+                            if (newText.trim() === "") {
+                                deleteCustomText(index, ctId, ctIdx);
+                            } else {
+                                const upper = newText.toUpperCase();
+                                targets.forEach((tIdx) => {
+                                    const entry = findCustomTextEntry(state.products[tIdx], ctId, tIdx === index ? ctIdx : undefined);
+                                    if (entry) {
+                                        entry.ct.text = upper;
+                                        entry.ct.fontFamily = font || DEFAULT_CUSTOM_FONT;
+                                        entry.ct.color = color || s.priceColor;
+                                    }
+                                });
+                                selectedCustomText = { index, ctIdx, ctId };
+                                renderPosters();
+                            }
+                        }
+                    },
+                    onDelete: () => {
+                        deleteCustomText(index, ctId, ctIdx);
                     }
-                    renderPosters();
-                }
+                });
             }
             
             window.getSelection().removeAllRanges();

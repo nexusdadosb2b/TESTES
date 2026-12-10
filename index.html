@@ -22,6 +22,7 @@
             --logo-x: 2%;
             --logo-y: 2%;
             --logo-w: 28%;
+            --body-offset-y: 0%;
         }
 
         body {
@@ -114,7 +115,7 @@
         .logo-container:hover .resize-handle, .logo-container:active .resize-handle { display: block; }
 
         .poster-body {
-            position: absolute; top: 20%; left: 0; width: 100%; height: 60% !important; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5%; text-align: center; font-family: var(--font-family); box-sizing: border-box; overflow: visible; z-index: 5;
+            position: absolute; top: calc(20% + var(--body-offset-y, 0%)); left: 0; width: 100%; height: 60% !important; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5%; text-align: center; font-family: var(--font-family); box-sizing: border-box; overflow: visible; z-index: 5;
         }
 
         .editable-element {
@@ -449,6 +450,22 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div><label class="block text-xs font-bold text-gray-700 mb-1 flex justify-between">Tamanho Prod. <span id="prodFontSizeDisplay" class="text-blue-600">100%</span></label><input type="range" id="prodFontSizeScale" min="50" max="200" value="100" class="w-full h-2 bg-gray-300 rounded-lg appearance-none"></div>
                     <div><label class="block text-xs font-bold text-gray-700 mb-1 flex justify-between">Tamanho Preço <span id="priceFontSizeDisplay" class="text-blue-600">100%</span></label><input type="range" id="priceFontSizeScale" min="50" max="250" value="100" class="w-full h-2 bg-gray-300 rounded-lg appearance-none"></div>
+                </div>
+
+                <div class="bg-gray-50 p-3 rounded-md border border-gray-200 shadow-sm">
+                    <label for="bodyOffsetY" class="block text-xs font-bold text-gray-700 mb-1 flex items-center justify-between gap-2">
+                        <span>Posicionamento Vertical</span>
+                        <span class="flex items-center gap-2">
+                            <span id="bodyOffsetYDisplay" class="text-blue-600">0% (Centro)</span>
+                            <button type="button" id="resetBodyOffsetYBtn" class="hidden text-[10px] font-bold text-gray-500 hover:text-blue-700 underline cursor-pointer" title="Voltar ao centro (0%)">Centralizar</button>
+                        </span>
+                    </label>
+                    <input type="range" id="bodyOffsetY" min="-30" max="30" step="1" value="0" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+                    <div class="flex justify-between text-[9px] font-bold text-gray-400 mt-1 select-none">
+                        <span>▲ Mais acima</span>
+                        <span>Centro</span>
+                        <span>Mais abaixo ▼</span>
+                    </div>
                 </div>
 
                 <div id="promoSettings" class="hidden mt-3 p-3 bg-indigo-50 border border-indigo-200 rounded-md">
@@ -843,7 +860,8 @@
                 textPromoDe: "DE", textPromoPor: "POR",
                 textClubNormal: "PREÇO NORMAL", textClubPromo: "CLIENTE CLUBE", clubLogoGlobalScale: 100,
                 validityText: "", validityTransform: { x: 0, y: 0, scale: 1 },
-                syncFamilyEdits: true
+                syncFamilyEdits: true,
+                bodyOffsetY: 0
             }
         };
 
@@ -857,7 +875,7 @@
             clubLogoUpload: document.getElementById('clubLogoUpload'), clearClubLogoBtn: document.getElementById('clearClubLogoBtn'), clubLogoGlobalScale: document.getElementById('clubLogoGlobalScale'), clubLogoSizeDisplay: document.getElementById('clubLogoSizeDisplay'),
             posterBgColor: document.getElementById('posterBgColor'), tabImgBtn: document.getElementById('tabImgBtn'), tabAutoBtn: document.getElementById('tabAutoBtn'), panelImage: document.getElementById('panelImage'), panelAuto: document.getElementById('panelAuto'), presetBtns: document.querySelectorAll('.preset-btn'),
             autoHeaderBg: document.getElementById('autoHeaderBg'), autoTextColor: document.getElementById('autoTextColor'), autoFooterBg: document.getElementById('autoFooterBg'), autoThemeText: document.getElementById('autoThemeText'), autoThemeSecondaryText: document.getElementById('autoThemeSecondaryText'), autoTitleScale: document.getElementById('autoTitleScale'), autoSubScale: document.getElementById('autoSubScale'), autoTitleSizeDisplay: document.getElementById('autoTitleSizeDisplay'), autoSubSizeDisplay: document.getElementById('autoSubSizeDisplay'), excelUpload: document.getElementById('excelUpload'), downloadTemplateBtn: document.getElementById('downloadTemplateBtn'), excelInstructions: document.getElementById('excelInstructions'),
-            fontFamily: document.getElementById('fontFamily'), prodColor: document.getElementById('prodColor'), priceColor: document.getElementById('priceColor'), prodFontSizeScale: document.getElementById('prodFontSizeScale'), priceFontSizeScale: document.getElementById('priceFontSizeScale'), prodFontSizeDisplay: document.getElementById('prodFontSizeDisplay'), priceFontSizeDisplay: document.getElementById('priceFontSizeDisplay'), layoutBtns: document.querySelectorAll('.layout-btn'),
+            fontFamily: document.getElementById('fontFamily'), prodColor: document.getElementById('prodColor'), priceColor: document.getElementById('priceColor'), prodFontSizeScale: document.getElementById('prodFontSizeScale'), priceFontSizeScale: document.getElementById('priceFontSizeScale'), prodFontSizeDisplay: document.getElementById('prodFontSizeDisplay'), priceFontSizeDisplay: document.getElementById('priceFontSizeDisplay'), bodyOffsetY: document.getElementById('bodyOffsetY'), bodyOffsetYDisplay: document.getElementById('bodyOffsetYDisplay'), resetBodyOffsetYBtn: document.getElementById('resetBodyOffsetYBtn'), layoutBtns: document.querySelectorAll('.layout-btn'),
             printBtn: document.getElementById('printBtn'), previewContainer: document.getElementById('previewContainer'), pageCountDisplay: document.getElementById('pageCountDisplay'), dynamicPrintStyle: document.getElementById('dynamicPrintStyle'), toastContainer: document.getElementById('toastContainer'),
             projectName: document.getElementById('projectName'), saveProjectBtn: document.getElementById('saveProjectBtn'), savedProjectsList: document.getElementById('savedProjectsList'), cloudStatus: document.getElementById('cloudStatus'),
             manualProdName: document.getElementById('manualProdName'), manualProdPrice: document.getElementById('manualProdPrice'), manualProdPriceRegular: document.getElementById('manualProdPriceRegular'), addManualBtn: document.getElementById('addManualBtn'), clearProductsBtn: document.getElementById('clearProductsBtn'), newProjectBtn: document.getElementById('newProjectBtn'),
@@ -882,6 +900,21 @@
             els.toastContainer.appendChild(toast);
             requestAnimationFrame(() => toast.classList.remove('opacity-0'));
             setTimeout(() => { toast.classList.add('opacity-0'); setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+
+        function updateBodyOffsetYUI(val) {
+            const num = parseInt(val, 10) || 0;
+            state.settings.bodyOffsetY = num;
+            els.bodyOffsetY.value = num;
+            if (num === 0) {
+                els.bodyOffsetYDisplay.textContent = "0% (Centro)";
+                els.resetBodyOffsetYBtn.classList.add('hidden');
+            } else {
+                const sign = num > 0 ? '+' : '';
+                els.bodyOffsetYDisplay.textContent = `${sign}${num}%`;
+                els.resetBodyOffsetYBtn.classList.remove('hidden');
+            }
+            document.documentElement.style.setProperty('--body-offset-y', `${num}%`);
         }
 
         if (auth) {
@@ -993,6 +1026,8 @@
             if (data.settings) state.settings = { ...state.settings, ...data.settings };
             if (state.settings.syncFamilyEdits === undefined) state.settings.syncFamilyEdits = true;
             els.syncFamilyToggle.checked = state.settings.syncFamilyEdits;
+            if (state.settings.bodyOffsetY === undefined) state.settings.bodyOffsetY = 0;
+            updateBodyOffsetYUI(state.settings.bodyOffsetY);
 
             clearSelectedCustomText();
             ensureFamilyIntegrity();
@@ -1038,8 +1073,9 @@
                 state.fullBgImg = null; els.fullBgUpload.value = ''; els.clearFullBgBtn.classList.add('hidden');
                 
                 els.manualProdName.value = ''; els.manualProdPrice.value = ''; els.manualProdPriceRegular.value = ''; els.excelUpload.value = ''; els.validityText.value = '';
-                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "DE", textPromoPor: "POR", textClubNormal: "PREÇO NORMAL", textClubPromo: "CLIENTE CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 }, syncFamilyEdits: true };
+                state.settings = { themeMode: 'image', posterBgColor: "#ffffff", autoThemeHeaderBg: "#ef4444", autoThemeFooterBg: "#dc2626", autoThemeTextColor: "#fef08a", autoThemeText: "OFERTA IMPERDÍVEL", autoThemeSecondaryText: "APROVEITE NOSSAS PROMOÇÕES", autoTitleScale: 100, autoSubScale: 100, fontFamily: "'Inter', sans-serif", prodColor: "#1f2937", priceColor: "#ef4444", prodFontScale: 100, priceFontScale: 100, layout: 1, logoX: 2, logoY: 2, logoW: 28, promoType: 'normal', priceRegularColor: "#9ca3af", priceRegularFontScale: 100, textPromoDe: "DE", textPromoPor: "POR", textClubNormal: "PREÇO NORMAL", textClubPromo: "CLIENTE CLUBE", clubLogoGlobalScale: 100, validityText: "", validityTransform: { x: 0, y: 0, scale: 1 }, syncFamilyEdits: true, bodyOffsetY: 0 };
                 els.syncFamilyToggle.checked = true;
+                updateBodyOffsetYUI(0);
                 
                 switchTab('image'); els.promoType.value = 'normal'; updatePromoUI();
                 els.posterBgColor.value = "#ffffff"; els.autoHeaderBg.value = "#ef4444"; els.autoTextColor.value = "#fef08a"; els.autoFooterBg.value = "#dc2626"; els.autoThemeText.value = "OFERTA IMPERDÍVEL"; els.autoThemeSecondaryText.value = "APROVEITE NOSSAS PROMOÇÕES"; els.fontFamily.value = "'Inter', sans-serif"; els.prodColor.value = "#1f2937"; els.priceColor.value = "#ef4444"; els.priceRegularColor.value = "#9ca3af";
@@ -1426,7 +1462,7 @@
         function renderPosters() {
             els.previewContainer.innerHTML = ''; const s = state.settings; const root = document.documentElement;
             root.style.setProperty('--font-family', s.fontFamily); root.style.setProperty('--prod-color', s.prodColor); root.style.setProperty('--price-color', s.priceColor);
-            root.style.setProperty('--poster-bg', s.posterBgColor); root.style.setProperty('--logo-x', `${s.logoX}%`); root.style.setProperty('--logo-y', `${s.logoY}%`); root.style.setProperty('--logo-w', `${s.logoW}%`);
+            root.style.setProperty('--poster-bg', s.posterBgColor); root.style.setProperty('--logo-x', `${s.logoX}%`); root.style.setProperty('--logo-y', `${s.logoY}%`); root.style.setProperty('--logo-w', `${s.logoW}%`); root.style.setProperty('--body-offset-y', `${s.bodyOffsetY || 0}%`);
             
             let headerHTML = ''; let footerHTML = ''; let fullBgHTML = '';
             const logoHTML = state.logoImg ? `<div class="logo-container"><img src="${state.logoImg}" class="poster-logo" alt="Logo"><div class="resize-handle"></div></div>` : '';
@@ -1947,6 +1983,8 @@
         els.fontFamily.addEventListener('change', (e) => { state.settings.fontFamily = e.target.value; renderPosters(); });
         els.prodColor.addEventListener('input', (e) => { state.settings.prodColor = e.target.value; renderPosters(); }); els.priceColor.addEventListener('input', (e) => { state.settings.priceColor = e.target.value; renderPosters(); }); els.priceRegularColor.addEventListener('input', (e) => { state.settings.priceRegularColor = e.target.value; renderPosters(); });
         els.prodFontSizeScale.addEventListener('input', (e) => { state.settings.prodFontScale = parseInt(e.target.value); els.prodFontSizeDisplay.textContent = `${state.settings.prodFontScale}%`; renderPosters(); }); els.priceFontSizeScale.addEventListener('input', (e) => { state.settings.priceFontScale = parseInt(e.target.value); els.priceFontSizeDisplay.textContent = `${state.settings.priceFontScale}%`; renderPosters(); }); els.priceRegularFontSizeScale.addEventListener('input', (e) => { state.settings.priceRegularFontScale = parseInt(e.target.value); els.priceRegularSizeDisplay.textContent = `${state.settings.priceRegularFontScale}%`; renderPosters(); });
+        els.bodyOffsetY.addEventListener('input', (e) => { updateBodyOffsetYUI(e.target.value); });
+        els.resetBodyOffsetYBtn.addEventListener('click', () => { updateBodyOffsetYUI(0); });
         els.autoTitleScale.addEventListener('input', (e) => { state.settings.autoTitleScale = parseInt(e.target.value); els.autoTitleSizeDisplay.textContent = `${state.settings.autoTitleScale}%`; renderPosters(); }); els.autoSubScale.addEventListener('input', (e) => { state.settings.autoSubScale = parseInt(e.target.value); els.autoSubSizeDisplay.textContent = `${state.settings.autoSubScale}%`; renderPosters(); });
         els.clubLogoGlobalScale.addEventListener('input', (e) => { state.settings.clubLogoGlobalScale = parseInt(e.target.value); els.clubLogoSizeDisplay.textContent = `${state.settings.clubLogoGlobalScale}%`; renderPosters(); });
         
@@ -2124,6 +2162,7 @@
         window.addEventListener('DOMContentLoaded', () => {
             els.fontFamily.value = state.settings.fontFamily;
             els.syncFamilyToggle.checked = state.settings.syncFamilyEdits;
+            updateBodyOffsetYUI(state.settings.bodyOffsetY || 0);
             updatePromoUI();
             renderPosters();
         });
